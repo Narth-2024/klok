@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 pub mod alarm;
+pub mod audio;
 pub mod clock;
 pub mod duration;
 pub mod error;
@@ -20,6 +21,7 @@ pub mod timer;
 pub mod weekday;
 
 pub use alarm::{Alarm, Recurrence};
+pub use audio::{AlarmAudioQueue, AlarmQueueDecision, DEFAULT_PREVIEW_VOLUME, validate_volume};
 pub use clock::{MonotonicClock, MonotonicInstant};
 pub use duration::DurationMs;
 pub use error::DomainError;

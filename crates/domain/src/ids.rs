@@ -4,6 +4,8 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::DomainError;
+
 /// Identifier for an alarm. Generated as a time-ordered UUID v7.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
@@ -108,6 +110,14 @@ impl MediaId {
 
     pub const fn from_uuid(value: Uuid) -> Self {
         Self(value)
+    }
+
+    /// Parses a UUID string previously stored as a media reference (for
+    /// example `alarms.sound_id`).
+    pub fn parse(value: &str) -> Result<Self, DomainError> {
+        Uuid::parse_str(value)
+            .map(Self)
+            .map_err(|_| DomainError::InvalidMediaData)
     }
 
     pub const fn as_uuid(self) -> Uuid {

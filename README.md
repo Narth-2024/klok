@@ -2,7 +2,7 @@
 
 Aplicativo desktop **local-first** de relógio, alarmes, temporizadores, cronômetro e biblioteca de áudio local.
 
-> **Status:** Fases 0, 1, 2 e 3 concluídas em Linux (base do sistema, núcleo de domínio, persistência SQLite/SQLx e biblioteca de mídia local). A compilação em Windows e a execução do CI serão confirmadas no GitHub Actions. A interface de alarmes, timer, cronômetro e biblioteca ainda são placeholders — a base atual entrega o workspace, a arquitetura hexagonal, o relógio via IPC, o núcleo testado de alarmes/timer/cronômetro, migrations e repositories SQLite locais, scanner de mídia com metadados/duração, busca, playlists, relink e o pipeline de qualidade.
+> **Status:** Fases 0, 1, 2, 3 e 4 concluídas em Linux (base do sistema, núcleo de domínio, persistência SQLite/SQLx, biblioteca de mídia local e motor de áudio). A compilação em Windows e a execução do CI serão confirmadas no GitHub Actions. A interface de alarmes, timer, cronômetro e biblioteca ainda são placeholders — a base atual entrega o workspace, a arquitetura hexagonal, o relógio via IPC, o núcleo testado de alarmes/timer/cronômetro, migrations e repositories SQLite locais, scanner de mídia com metadados/duração, busca, playlists, relink, motor de áudio local com preview/alarme, fallback embutido, fila de alarmes simultâneos e o pipeline de qualidade.
 
 ## Decisões principais
 
@@ -14,7 +14,7 @@ Aplicativo desktop **local-first** de relógio, alarmes, temporizadores, cronôm
 | Gerenciador de pacotes | pnpm 12.20.0 |
 | Persistência | SQLite + SQLx (Fases 2–3) |
 | Biblioteca de mídia | Scanner local com `lofty`, fingerprints SHA-256 e playlists (Fase 3) |
-| Áudio | Arquivos locais: Rodio/CPAL/Symphonia (Fase 4) |
+| Áudio | Arquivos locais: Rodio 0.23 + CPAL + Symphonia, WAV/MP3/FLAC/OGG/Vorbis (Fase 4) |
 | Plataformas iniciais | Windows 11 x64 + Linux x86_64 (Arch/Manjaro e Ubuntu 24.04+) |
 | Mobile futuro | Android (Fase 8); iOS fora do escopo |
 | Dados | Sem conta, sem nuvem, sem telemetria obrigatória |
@@ -60,8 +60,8 @@ klok/
 - **Rust** estável (testado com 1.100.0; mínimo do workspace: 1.92, exigido pelo Tauri 2.13). `rustfmt` e `clippy` são obrigatórios.
 - **Node.js** >= 24 (testado com 26.13.1).
 - **pnpm** 12.20.0 (fixado em `package.json`).
-- **Linux:** GTK 3, WebKitGTK 4.1, libsoup 3, `librsvg2` e `patchelf` para empacotar. No Arch/Manjaro: `webkit2gtk-4.1`, `gtk3`, `libsoup3`, `librsvg`. No Ubuntu/Debian: `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, `librsvg2-dev`, `patchelf`.
-- **Windows:** Windows 11 x64 com WebView2 e Visual Studio Build Tools (MSVC).
+- **Linux:** GTK 3, WebKitGTK 4.1, libsoup 3, `librsvg2`, `patchelf` para empacotar e ALSA dev para compilar o backend de áudio (CPAL/ALSA). No Arch/Manjaro: `webkit2gtk-4.1`, `gtk3`, `libsoup3`, `librsvg`, `alsa-lib`, `pkgconf`. No Ubuntu/Debian: `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, `librsvg2-dev`, `patchelf`, `libasound2-dev`, `pkg-config`.
+- **Windows:** Windows 11 x64 com WebView2 e Visual Studio Build Tools (MSVC). O backend de áudio usa WASAPI via CPAL e não exige SDK adicional.
 
 O ambiente atual usa o Rust do sistema (Arch/Manjaro). Em outra máquina, `rustup` com `rust-toolchain.toml` instala a toolchain e os componentes fixados. O pnpm está fixado via `packageManager`; o pnpm 12 pode ser ativado com `corepack enable`.
 
@@ -97,7 +97,9 @@ pnpm test
 pnpm build
 ```
 
-O CI em `.github/workflows/ci.yml` executa lint, testes e build do frontend e, em matriz Ubuntu + Windows, `fmt`, `clippy` e testes Rust.
+O CI em `.github/workflows/ci.yml` executa lint, testes e build do frontend e, em matriz Ubuntu + Windows, `fmt`, `clippy` e testes Rust. No Linux o job instala `libasound2-dev` e `pkg-config` além das dependências do Tauri.
+
+O motor de áudio da Fase 4 expõe reprodução em streaming, preview isolado, fila de alarmes simultâneos e fallback embutido; ele ainda não está conectado ao IPC/Tauri nem à UI (Fases 5–6). Veja [ADR-005](docs/ADR/005-audio-local.md) e [ADR-015](docs/ADR/015-politica-audio-alarmes.md).
 
 ## Fluxo Git
 

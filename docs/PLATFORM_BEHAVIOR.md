@@ -55,6 +55,15 @@ Nenhum aplicativo comum garante reprodução de áudio com o computador desligad
 - Testar Doze, App Standby, restrições de fabricante, reboot e revogação de permissões.
 - Informar quando permissões ou otimização de bateria comprometerem a confiabilidade.
 
+## Áudio local (Fase 4)
+
+- Saída via CPAL (backend do Rodio), usando o dispositivo de saída padrão do sistema; a porta `AudioOutput` lista dispositivos, mas a seleção persistente de dispositivo ainda não tem IPC/UI.
+- Decodificação via Symphonia com suporte confirmado a WAV, MP3, FLAC e OGG/Vorbis; reprodução em streaming e loop para alarmes, com fade-in no início.
+- **Linux:** o backend usa ALSA; requer `alsa-lib`/`pkgconf` no build e os headers `libasound2-dev` no Ubuntu/Debian. PipeWire e PulseAudio são alcançados pelos plugins ALSA do sistema; o CI Linux compila e testa decodificação/erros tipados.
+- **Windows:** backend WASAPI via CPAL, sem SDK adicional; compilação validada no CI e reprodução em hardware na matriz manual.
+- Falha ao abrir dispositivo retorna erro tipado e não aciona fallback; arquivo configurado ausente/ilegível/corrompido usa o WAV embutido com aviso. Remoção de dispositivo durante a reprodução invalida o stream e a próxima reprodução tenta reabrir a saída.
+- Testes manuais por release devem cobrir: tocar prévia e alarme simultaneamente, parar cada um isoladamente, dois alarmes no mesmo horário, arquivo removido/corrompido, dispositivo removido durante reprodução e ausência total de saída de áudio.
+
 ## Modelo de processo (proposta)
 
 Ver [ADR-012](ADR/012-modelo-processo-ring.md): instância única, modo headless `klok --ring <occurrence_id>` iniciado pelo agendador nativo, abrindo a janela só quando necessário. A validar no protótipo de 3–5 dias da Fase 5.

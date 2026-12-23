@@ -16,6 +16,7 @@ iana-time-zone = { workspace = true }
 klok-application = { workspace = true }
 klok-domain = { workspace = true }
 lofty = "0.26"
+rodio = { workspace = true }
 serde_json = { workspace = true }
 sha2 = "0.10"
 sqlx = { workspace = true }

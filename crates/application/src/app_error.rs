@@ -41,4 +41,13 @@ pub enum AppError {
 
     #[error("failed to read media metadata: {0}")]
     MediaProbe(String),
+
+    #[error("audio output device unavailable: {0}")]
+    AudioDeviceUnavailable(String),
+
+    #[error("failed to decode audio: {0}")]
+    AudioDecoder(String),
+
+    #[error("audio playback failed: {0}")]
+    AudioPlayback(String),
 }

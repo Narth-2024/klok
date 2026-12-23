@@ -113,6 +113,73 @@ pub trait TimerRepository: Send + Sync {
     async fn delete(&self, id: TimerId) -> Result<bool, AppError>;
 }
 
+/// Output device that can receive an audio stream.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AudioOutputDevice {
+    /// Stable platform identifier when the backend exposes one.
+    pub id: String,
+    pub name: String,
+    pub is_default: bool,
+}
+
+/// Source for one audio playback request.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AudioSource {
+    File(PathBuf),
+    /// Sound embedded in the binary, used when an alarm source is missing or
+    /// cannot be decoded.
+    Fallback,
+}
+
+/// Parameters for starting one independent audio playback.
+///
+/// Each playback owns its own volume and fade-in so previews and alarms can be
+/// controlled without affecting one another.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AudioPlayRequest {
+    pub source: AudioSource,
+    /// Effective linear volume in `0.0..=1.0` (already combined with any
+    /// master volume by the caller).
+    pub volume: f32,
+    pub fade_in_ms: u32,
+    pub looped: bool,
+}
+
+/// Handle to an active audio playback. Dropping the handle may release the
+/// playback; callers must call `stop` to guarantee silence.
+pub trait AudioPlaybackHandle: Send + Sync {
+    /// Stops this playback without affecting other handles on the same output.
+    fn stop(&self);
+
+    /// Changes the volume of this playback only.
+    fn set_volume(&self, volume: f32);
+
+    /// Whether the source has finished or was stopped.
+    fn is_finished(&self) -> bool;
+}
+
+/// Port for audio output devices and file playback.
+///
+/// Implementations must stream audio without loading whole files into memory
+/// and must run blocking device/decoder work off the UI thread. A failure to
+/// open a device or decode a file must return a typed [`AppError`].
+#[async_trait]
+pub trait AudioOutput: Send + Sync {
+    /// Lists available output devices. An empty list is valid when the system
+    /// has no audio output.
+    async fn list_output_devices(&self) -> Result<Vec<AudioOutputDevice>, AppError>;
+
+    /// Starts an independent playback stream and returns its control handle.
+    ///
+    /// `AudioSource::File` errors must be reported before any handle is
+    /// returned; `AudioSource::Fallback` uses the embedded free-of-rights
+    /// alarm sound.
+    async fn play(
+        &self,
+        request: AudioPlayRequest,
+    ) -> Result<Arc<dyn AudioPlaybackHandle>, AppError>;
+}
+
 /// One audio file found by a scanner inside a requested root.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DiscoveredMediaFile {

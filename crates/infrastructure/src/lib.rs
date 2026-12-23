@@ -1,8 +1,8 @@
 //! Infrastructure adapters for Klok.
 //!
-//! Provides the system clock, SQLite/SQLx persistence adapters and the local
-//! media scanner. Audio playback and native scheduler adapters arrive in later
-//! phases.
+//! Provides the system clock, SQLite/SQLx persistence adapters, the local
+//! media scanner and the Rodio/CPAL audio output adapter. Native scheduler
+//! adapters arrive in later phases.
 
 #![forbid(unsafe_code)]
 
@@ -13,6 +13,7 @@ pub mod media_repository;
 pub mod media_scanner;
 pub mod occurrence_repository;
 pub mod playlist_repository;
+pub mod rodio_audio;
 pub mod settings_repository;
 pub mod timer_repository;
 
@@ -23,5 +24,8 @@ pub use media_repository::SqliteMediaRepository;
 pub use media_scanner::FileSystemMediaScanner;
 pub use occurrence_repository::SqliteOccurrenceRepository;
 pub use playlist_repository::SqlitePlaylistRepository;
+pub use rodio_audio::{
+    DecodedAudioInfo, RodioAudioOutput, SUPPORTED_AUDIO_FORMATS, probe_audio_file,
+};
 pub use settings_repository::SqliteSettingsRepository;
 pub use timer_repository::SqliteTimerRepository;

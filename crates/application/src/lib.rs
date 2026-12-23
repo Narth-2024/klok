@@ -7,6 +7,7 @@
 
 pub mod alarm;
 pub mod app_error;
+pub mod audio;
 pub mod clock;
 pub mod media;
 pub mod playlist;
@@ -15,5 +16,10 @@ pub mod testing;
 
 pub use alarm::{FireOccurrence, FireOutcome, ScheduleNextOccurrence};
 pub use app_error::AppError;
+pub use audio::{
+    ActiveAlarmState, AlarmAudioRequest, AlarmAudioService, AlarmStartOutcome, AlarmStartStatus,
+    AlarmStopOutcome, AlarmStopStatus, AudioEngine, AudioStateSnapshot, FallbackReason,
+    PreviewMedia, PreviewState,
+};
 pub use media::{RefreshMediaAvailability, RelinkMedia, ScanMediaLibrary, SearchMedia};
 pub use playlist::PlaylistService;

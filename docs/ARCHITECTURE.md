@@ -37,9 +37,9 @@ Tauri Shell (apps/desktop/src-tauri — klok-tauri)
 
 | Crate | Responsabilidade | Estado atual |
 |---|---|---|
-| `klok-domain` | Entidades, value objects, regras puras, erros de domínio | `Alarm`, `AlarmSchedule`, `AlarmOccurrence`, `Timer`, `Stopwatch`, `MediaFile`, `MediaMetadata`, `MediaAvailability`, `Playlist`, recorrência/DST, IDs determinísticos/UUID v7 e relógio monotônico |
-| `klok-application` | Casos de uso e portas/interfaces | Portas `Clock`, `SchedulerPort`, `MediaScanner` e repositories assíncronos (`AlarmRepository`, `OccurrenceRepository`, `SettingsRepository`, `TimerRepository`, `MediaRepository`, `PlaylistRepository`); casos de uso de relógio, agendamento, disparo idempotente, scan incremental, busca, disponibilidade, relink e playlists; `FakeClock`/fakes de teste |
-| `klok-infrastructure` | Implementações concretas de portas | `SystemClock`; `SqliteDatabase` (migrations embutidas, integridade, FK/WAL); repositories SQLx de alarmes, ocorrências, configurações, timers, mídia e playlists; `FileSystemMediaScanner` (lofty + SHA-256 em `spawn_blocking`) |
+| `klok-domain` | Entidades, value objects, regras puras, erros de domínio | `Alarm`, `AlarmSchedule`, `AlarmOccurrence`, `Timer`, `Stopwatch`, `MediaFile`, `MediaMetadata`, `MediaAvailability`, `Playlist`, `AlarmAudioQueue`/`AlarmQueueDecision`, validação de volume, recorrência/DST, IDs determinísticos/UUID v7 e relógio monotônico |
+| `klok-application` | Casos de uso e portas/interfaces | Portas `Clock`, `SchedulerPort`, `MediaScanner`, `AudioOutput`/`AudioPlaybackHandle` e repositories assíncronos (`AlarmRepository`, `OccurrenceRepository`, `SettingsRepository`, `TimerRepository`, `MediaRepository`, `PlaylistRepository`); casos de uso de relógio, agendamento, disparo idempotente, scan incremental, busca, disponibilidade, relink, playlists, `AudioEngine`, `AlarmAudioService` e `PreviewMedia`; `FakeClock`/fakes de teste incluindo `FakeAudioOutput` |
+| `klok-infrastructure` | Implementações concretas de portas | `SystemClock`; `SqliteDatabase` (migrations embutidas, integridade, FK/WAL); repositories SQLx de alarmes, ocorrências, configurações, timers, mídia e playlists; `FileSystemMediaScanner` (lofty + SHA-256 em `spawn_blocking`); `RodioAudioOutput` (Rodio/CPAL/Symphonia, fallback embutido e `probe_audio_file`) |
 | `klok-platform` | Traits e adaptadores específicos de SO | Detecção básica de SO/arquitetura; adaptadores nativos na Fase 5 |
 | `klok-tauri` | Composição, comandos, eventos, DTOs IPC | Comando `clock_get_current`, `AppState`, janela e capabilities |
 
@@ -102,6 +102,7 @@ Categorias: `validation`, `not_found`, `permission_denied`, `unsupported`, `io`,
 - Integração de caso de uso: `crates/*/tests` com relógio/agendador falsos.
 - Integração de persistência: `tests/integration/tests/phase2_persistence.rs` (CRUD transacional, FK/cascata, ocorrências, settings, timers, upgrade de schema, banco corrompido).
 - Integração de biblioteca de mídia: `tests/integration/tests/phase3_media_library.rs` (scanner real com WAVs gerados, metadados/duração, progresso por job, scan incremental, symlinks, permissões, relink, busca, playlists e upgrade v2→v3).
+- Integração do motor de áudio: `tests/integration/tests/phase4_audio_engine.rs` (preview isolado do alarme, stop/volume/fade-in, fila de alarmes simultâneos, fallback embutido, falhas tipadas de dispositivo/decoder, resolução de mídia do alarme e decodificação real de WAV/MP3/FLAC/OGG).
 - Frontend: Vitest + Testing Library.
 - E2E: Playwright / `tauri-driver` a partir da Fase 6/7.
 - Plataforma: matriz manual documentada (boot, resume, tray, áudio, permissões).
@@ -122,11 +123,25 @@ Categorias: `validation`, `not_found`, `permission_denied`, `unsupported`, `io`,
 - Casos de uso: `ScanMediaLibrary` (importação/scan incremental com `ScanProgress` por `ScanJobId`, callback de progresso, detecção de ausentes sem remover referências), `SearchMedia`, `RefreshMediaAvailability`, `RelinkMedia` e `PlaylistService`.
 - `FileSystemMediaScanner` em `klok-infrastructure`: formatos WAV/MP3/FLAC/OGG, `lofty` para metadados/duração, SHA-256 em streaming, caminhos canônicos, erros tipados de permissão/ausência, symlinks não seguidos por padrão (com proteção contra loops quando habilitados) e trabalho bloqueante em `tokio::task::spawn_blocking` — ver ADR-014.
 - `SqliteMediaRepository` e `SqlitePlaylistRepository` persistem em `media_files`/`playlists`/`playlist_items`; operações nunca apagam, movem ou renomeiam arquivos originais.
-- Ainda não há IPC/Tauri nem UI para a biblioteca (Fase 6) nem reprodução de áudio (Fase 4).
+- Ainda não há IPC/Tauri nem UI para a biblioteca (Fase 6); o áudio do alarme já usa as referências da biblioteca via `AlarmAudioService`.
 
-## Próximos passos técnicos (Fase 4)
+## Motor de áudio (Fase 4)
 
-1. Prototipar Rodio/CPAL/Symphonia em Linux e Windows e confirmar formatos suportados.
-2. Implementar sessão de reprodução, stop, volume e fade-in, separando preview de alarme.
-3. Tratar dispositivo indisponível, decoder inválido e arquivo removido com fallback.
-4. Definir política de alarmes simultâneos e integrar a biblioteca ao som do alarme.
+- Stack: `rodio` 0.23 com CPAL como backend de saída e Symphonia para decodificação, com features explícitas `playback`, `wav`, `mp3`, `flac` e `vorbis`. Formatos suportados confirmados por probe real: `wav`, `mp3`, `flac` e `ogg` (Vorbis).
+- `klok-domain::AlarmAudioQueue` concentra a política pura de alarmes simultâneos: no máximo um alarme audível, fila FIFO para os demais, requisições duplicadas idempotentes e promoção do próximo ao parar o ativo. Volumes são validados em `0.0..=1.0`.
+- `klok-application::AudioEngine` coordena sessões sobre a porta `AudioOutput`:
+  - preview é sessão única e independente do alarme; iniciar/parar preview nunca silencia o alarme ativo;
+  - volume efetivo é `volume da sessão × volume master`, com volume por sessão e master ajustáveis;
+  - alarme usa `AlarmAudioService` para resolver `alarm.sound_id` em `MediaRepository`; som ausente/inválido ou arquivo removido/ilegível/decodificável usa o WAV embutido e expõe `using_fallback` + `fallback_reason`;
+  - falha de dispositivo (`AudioDeviceUnavailable`) não aciona fallback e é propagada; falha do próprio fallback também é propagada; falhas de início não deixam sessão fantasma;
+  - promoção que falha mantém o alarme na cabeça da fila para nova tentativa.
+- `klok-infrastructure::RodioAudioOutput` abre um `MixerDeviceSink` compartilhado de forma lazy, cria um `Player` independente por sessão (stop/volume isolados), decodifica em streaming com `build`/`build_looped`, aplica fade-in por fora do decoder em loop e executa trabalho bloqueante de dispositivo/decoder em `tokio::task::spawn_blocking`. Um callback de erro de stream descarta o sink para reabertura na próxima reprodução.
+- O som de fallback é um WAV livre de direitos gerado proceduralmente e embutido no binário em `crates/infrastructure/assets/fallback-alarm.wav`. A política completa de alarmes simultâneos/fallback está em [ADR-015](ADR/ADR-015-politica-audio-alarmes.md).
+- Ainda não há IPC/Tauri nem UI para controlar o áudio (Fase 6), seleção persistente de dispositivo de saída ou integração com o scheduler (Fase 5). A saída usa o dispositivo padrão do sistema; a lista de dispositivos já é exposta pela porta.
+
+## Próximos passos técnicos (Fase 5)
+
+1. Implementar o scheduler desktop com contrato de registro/cancelamento/reconciliação e fallback de processo.
+2. Criar adaptadores Windows e Linux (autostart/tray/systemd quando disponível), incluindo o protótipo de wake e a validação do ADR-012.
+3. Integrar o disparo de ocorrências ao `AlarmAudioService` e o headless `--ring`.
+4. Reconciliar ocorrências e sessões após boot/login/resume/mudança de hora/timezone.

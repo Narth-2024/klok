@@ -50,9 +50,11 @@ Sequência recomendada para uma pessoa desenvolvendo e aprendendo partes do stac
 
 ## Fase 4 — Audio Engine (4–8 dias)
 
-- [ ] Prototipar Rodio/CPAL/Symphonia em Windows e Linux; confirmar formatos suportados.
-- [ ] Sessão de reprodução, stop, volume, fade-in; preview separado do alarme.
-- [ ] Política de alarmes simultâneos; falhas de dispositivo/decoder.
+- [x] Prototipar Rodio/CPAL/Symphonia em Windows e Linux; confirmar formatos suportados (`rodio` 0.23 com CPAL e Symphonia; WAV, MP3, FLAC e OGG/Vorbis validados por decodificação real em Linux; compilação Windows no CI).
+- [x] Sessão de reprodução, stop, volume, fade-in; preview separado do alarme (`AudioEngine`, `RodioAudioOutput`, volumes por sessão + master, preview e alarme independentes).
+- [x] Política de alarmes simultâneos; falhas de dispositivo/decoder (fila FIFO de alarmes com um alarme audível por vez, fallback embutido com aviso, erros tipados de dispositivo/decoder — ADR-015).
+
+**Critério de saída:** motor de áudio executável com reprodução em streaming, controle de sessão, preview isolado do alarme, política de alarmes simultâneos, fallback embutido e erros tipados cobertos em `tests/integration/tests/phase4_audio_engine.rs`. A decodificação real dos quatro formatos é validada com fixtures em Linux; a compilação Windows e o CI ficam no GitHub Actions, e a reprodução em dispositivo físico (incluindo remoção de dispositivo) permanece na matriz manual. O motor ainda não está ligado ao IPC/Tauri nem à UI (Fases 5–6).
 
 ## Fase 5 — Scheduler desktop (6–12 dias)
 
@@ -92,13 +94,13 @@ Sequência recomendada para uma pessoa desenvolvendo e aprendendo partes do stac
 | CW-004 | SQLite + migrations + repositories | P0 | Concluído (Fase 2) |
 | CW-005 | CRUD de alarmes persistido | P0 | Concluído (Fase 2; sem IPC/UI ainda) |
 | CW-006 | Scheduler port + fallback ativo | P0 | Pendente |
-| CW-007 | Áudio local e parar reprodução | P0 | Pendente |
-| CW-008 | Vincular áudio ao alarme | P0 | Pendente |
-| CW-009 | Snooze/dismiss/idempotência | P0 | Domínio/casos de uso (Fase 1) + persistência SQLite (Fase 2); integração na Fase 4/5 |
+| CW-007 | Áudio local e parar reprodução | P0 | Concluído (Fase 4; backend sem IPC/UI) |
+| CW-008 | Vincular áudio ao alarme | P0 | Concluído no motor (Fase 4; resolução via biblioteca, fallback e preview; integração scheduler/UI nas Fases 5–6) |
+| CW-009 | Snooze/dismiss/idempotência | P0 | Domínio/casos de uso (Fase 1) + persistência SQLite (Fase 2) + stop de sessão de áudio (Fase 4); integração scheduler/UI nas Fases 5–6 |
 | CW-010 | Adaptadores Windows/Linux | P0 | Pendente |
 | CW-011 | UI relógio e alarmes | P0 | Base de relógio pronta (Fase 0); telas na Fase 6 |
 | CW-012 | Timer e cronômetro | P1 | Domínio pronto (Fase 1); UI na Fase 6 |
-| CW-013 | Biblioteca e playlists | P1 | Concluído (Fase 3; sem IPC/UI e áudio ainda) |
+| CW-013 | Biblioteca e playlists | P1 | Concluído (Fase 3; sem IPC/UI; áudio/pré-escuta no motor da Fase 4) |
 | CW-014 | Tray/autostart/notificações | P1 | Pendente |
 | CW-015 | Exportação/importação | P1 | Pendente |
 | CW-016 | Instaladores e release | P0 | Pendente |
