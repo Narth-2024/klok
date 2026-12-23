@@ -41,7 +41,7 @@ Tauri Shell (apps/desktop/src-tauri — klok-tauri)
 | `klok-application` | Casos de uso e portas/interfaces | Portas `Clock`, `SchedulerPort`, `MediaScanner`, `AudioOutput`/`AudioPlaybackHandle` e repositories assíncronos (`AlarmRepository`, `OccurrenceRepository`, `SettingsRepository`, `TimerRepository`, `MediaRepository`, `PlaylistRepository`); casos de uso de relógio, agendamento, disparo idempotente, scan incremental, busca, disponibilidade, relink, playlists, `AudioEngine`, `AlarmAudioService` e `PreviewMedia`; `FakeClock`/fakes de teste incluindo `FakeAudioOutput` |
 | `klok-infrastructure` | Implementações concretas de portas | `SystemClock`; `SqliteDatabase` (migrations embutidas, integridade, FK/WAL); repositories SQLx de alarmes, ocorrências, configurações, timers, mídia e playlists; `FileSystemMediaScanner` (lofty + SHA-256 em `spawn_blocking`); `RodioAudioOutput` (Rodio/CPAL/Symphonia, fallback embutido e `probe_audio_file`) |
 | `klok-platform` | Traits e adaptadores específicos de SO | Detecção de SO/arquitetura, `ProcessScheduler` (fallback com worker), `SystemdUserScheduler` (Linux), `WindowsTaskScheduler`, autostart XDG/HKCU Run, notificações `notify-send`, parsing de `--ring` e relatório de capacidades/wake |
-| `klok-tauri` | Composição, comandos, eventos, DTOs IPC | `AppState` com DB/repos/áudio/scheduler, runtime de reconciliação e disparo, single-instance, `--ring`, bandeja, autostart e relatório de plataforma; comandos IPC completos na Fase 6 |
+| `klok-tauri` | Composição, comandos, eventos, DTOs IPC | `AppState` com DB/repos/áudio/scheduler/stopwatch/monotonic clock, runtime de reconciliação/disparo/timers, single-instance, `--ring`, bandeja, autostart, relatório de plataforma e comandos IPC completos (Fase 6) |
 
 Divisões futuras (`klok-alarm`, `klok-timer`, `klok-audio`, `klok-media`, `klok-storage`) só serão feitas quando houver necessidade real; ver ADR-008.
 
@@ -69,21 +69,20 @@ Ver [ADR-009](ADR/009-estrategia-de-tempo.md). Em resumo: instante absoluto em U
 
 ## Contratos IPC
 
-### Implementado
+### Implementado (Fases 0–6)
 
-- Comando `clock_get_current` → `ClockDto { utcIso, localIso, localDate, localTime, weekdayIso, timezoneId, utcOffsetSeconds, unixTimestampMs }`.
+Todos os comandos usam DTOs `camelCase` em `apps/desktop/src-tauri/src/dto.rs` e wrappers tipados em `apps/desktop/src/lib/api.ts`; erros são convertidos para `ApiError { code, category, message }`:
 
-### Planejado (roadmap)
+- **Clock:** `clock_get_current` → `ClockDto`.
+- **Alarms:** `alarms_list`, `alarm_save`, `alarm_delete`, `alarm_set_enabled`, `alarms_active`, `alarm_dismiss`, `alarm_snooze`, `alarm_test_sound`, `alarm_stop_test_sound` (mutações disparam reconciliação).
+- **Audio:** `audio_get_state`, `audio_list_devices`, `audio_preview_media`, `audio_preview_file`, `audio_stop_preview`, `audio_set_master_volume`, `audio_set_alarm_volume`.
+- **Media:** `media_list`, `media_import` (emite `media://scan-progress`), `media_refresh_availability`, `media_relink`, `media_delete` (remove apenas referência).
+- **Playlists:** `playlists_list`, `playlist_create`, `playlist_rename`, `playlist_delete`, `playlist_add_item`, `playlist_remove_item`, `playlist_reorder`.
+- **Timers:** `timers_list`, `timer_create` (respeita `timer.maxActive`), `timer_start`, `timer_pause`, `timer_resume`, `timer_cancel`, `timer_restart`, `timer_stop_alert`, `timer_delete`.
+- **Stopwatch:** `stopwatch_get`, `stopwatch_start`, `stopwatch_stop`, `stopwatch_lap`, `stopwatch_reset` (estado monotônico em memória).
+- **Settings/System:** `settings_get_all`, `settings_set` (valida e aplica volume master/close-to-tray), `platform_get_status`, `platform_set_autostart`, `scheduler_reconcile`, `window_hide`.
 
-- **Clock:** `clock_get_current`, `clock_get_settings`, `clock_update_settings`.
-- **Alarms:** `alarm_list`, `alarm_get`, `alarm_create`, `alarm_update`, `alarm_delete`, `alarm_set_enabled`, `alarm_snooze`, `alarm_dismiss`, `alarm_get_next_occurrences`.
-- **Timer:** `timer_start`, `timer_pause`, `timer_resume`, `timer_cancel`, `timer_list`, `timer_save_preset`.
-- **Stopwatch:** `stopwatch_start`, `stopwatch_stop`, `stopwatch_reset`, `stopwatch_lap`, `stopwatch_get_state`.
-- **Audio:** `audio_preview`, `audio_stop_preview`, `audio_get_devices`, `audio_set_output`, `audio_set_volume`, `audio_stop_alarm`.
-- **Media:** `media_add_files`, `media_scan_directory`, `media_list`, `media_search`, `media_remove_reference`, `media_relink`, `playlist_create`, `playlist_update`, `playlist_delete`.
-- **Settings/System:** `settings_get`, `settings_update`, `settings_get_platform_status`, `system_get_capabilities`, `system_request_permissions`, `system_set_autostart`, `system_get_autostart`, `system_minimize_to_tray`.
-
-Eventos planejados: `clock:tick`, `alarm:scheduled`, `alarm:triggered`, `alarm:dismissed`, `alarm:snoozed`, `alarm:error`, `timer:tick`, `timer:completed`, `audio:state`, `media:scan-progress`, `system:capabilities-changed`.
+Eventos emitidos: `alarm://ringing` (occurrence id), `alarm://error` (mensagem), `scheduler://reconciled` (`scheduled`, `cancelled`, `due`, `failures`), `timer://completed` (`{ timerId, audio }`) e `media://scan-progress` (`ScanProgressDto`). O runtime Tauri reconcilia no boot e em saltos de relógio/timezone, dispara ocorrências vencidas a cada 500 ms e conclui timers vencidos, iniciando o alerta sonoro.
 
 ### Erros
 
@@ -91,7 +90,7 @@ Categorias: `validation`, `not_found`, `permission_denied`, `unsupported`, `io`,
 
 ## Segurança Tauri
 
-- Somente capabilities necessárias (`capabilities/default.json` usa `core:default`).
+- Somente capabilities necessárias (`capabilities/default.json` usa `core:default` e `dialog:default` para seleção nativa de arquivos/pastas de áudio).
 - Validar caminhos no backend; não aceitar shell arbitrário nem permissões amplas de filesystem.
 - Revisar plugins e dependências antes de cada release.
 - CSP restritiva será definida quando a UI passar a carregar conteúdo além do bundle local (hoje `csp: null` é provisório).
@@ -103,8 +102,8 @@ Categorias: `validation`, `not_found`, `permission_denied`, `unsupported`, `io`,
 - Integração de persistência: `tests/integration/tests/phase2_persistence.rs` (CRUD transacional, FK/cascata, ocorrências, settings, timers, upgrade de schema, banco corrompido).
 - Integração de biblioteca de mídia: `tests/integration/tests/phase3_media_library.rs` (scanner real com WAVs gerados, metadados/duração, progresso por job, scan incremental, symlinks, permissões, relink, busca, playlists e upgrade v2→v3).
 - Integração do motor de áudio: `tests/integration/tests/phase4_audio_engine.rs` (preview isolado do alarme, stop/volume/fade-in, fila de alarmes simultâneos, fallback embutido, falhas tipadas de dispositivo/decoder, resolução de mídia do alarme e decodificação real de WAV/MP3/FLAC/OGG).
-- Frontend: Vitest + Testing Library.
-- E2E: Playwright / `tauri-driver` a partir da Fase 6/7.
+- Frontend: Vitest + Testing Library (`api.test.ts`, `format.test.ts`, `time.test.ts`, `ClockFace.test.tsx`, `App.test.tsx` com backend Tauri mockado — navegação, overlay de alarme ativo, settings, eventos e erros).
+- E2E: Playwright / `tauri-driver` na Fase 7.
 - Plataforma: matriz manual documentada (boot, resume, tray, áudio, permissões).
 
 ## Persistência local (Fase 2)
@@ -123,7 +122,7 @@ Categorias: `validation`, `not_found`, `permission_denied`, `unsupported`, `io`,
 - Casos de uso: `ScanMediaLibrary` (importação/scan incremental com `ScanProgress` por `ScanJobId`, callback de progresso, detecção de ausentes sem remover referências), `SearchMedia`, `RefreshMediaAvailability`, `RelinkMedia` e `PlaylistService`.
 - `FileSystemMediaScanner` em `klok-infrastructure`: formatos WAV/MP3/FLAC/OGG, `lofty` para metadados/duração, SHA-256 em streaming, caminhos canônicos, erros tipados de permissão/ausência, symlinks não seguidos por padrão (com proteção contra loops quando habilitados) e trabalho bloqueante em `tokio::task::spawn_blocking` — ver ADR-014.
 - `SqliteMediaRepository` e `SqlitePlaylistRepository` persistem em `media_files`/`playlists`/`playlist_items`; operações nunca apagam, movem ou renomeiam arquivos originais.
-- Ainda não há IPC/Tauri nem UI para a biblioteca (Fase 6); o áudio do alarme já usa as referências da biblioteca via `AlarmAudioService`.
+- IPC/Tauri e UI da biblioteca foram adicionados na Fase 6 (`media_*`, `playlist_*`, `LibraryPage`); o áudio do alarme usa as referências da biblioteca via `AlarmAudioService`.
 
 ## Motor de áudio (Fase 4)
 
@@ -137,7 +136,7 @@ Categorias: `validation`, `not_found`, `permission_denied`, `unsupported`, `io`,
   - promoção que falha mantém o alarme na cabeça da fila para nova tentativa.
 - `klok-infrastructure::RodioAudioOutput` abre um `MixerDeviceSink` compartilhado de forma lazy, cria um `Player` independente por sessão (stop/volume isolados), decodifica em streaming com `build`/`build_looped`, aplica fade-in por fora do decoder em loop e executa trabalho bloqueante de dispositivo/decoder em `tokio::task::spawn_blocking`. Um callback de erro de stream descarta o sink para reabertura na próxima reprodução.
 - O som de fallback é um WAV livre de direitos gerado proceduralmente e embutido no binário em `crates/infrastructure/assets/fallback-alarm.wav`. A política completa de alarmes simultâneos/fallback está em [ADR-015](ADR/ADR-015-politica-audio-alarmes.md).
-- Ainda não há IPC/Tauri nem UI para controlar o áudio (Fase 6), seleção persistente de dispositivo de saída ou integração com o scheduler (Fase 5). A saída usa o dispositivo padrão do sistema; a lista de dispositivos já é exposta pela porta.
+- IPC/Tauri e UI de áudio foram adicionados na Fase 6 (`audio_*`, `alarm_test_sound`, `LibraryPage`, `SettingsPage`). A saída usa o dispositivo padrão do sistema; a lista de dispositivos é exibida nos ajustes, mas a seleção persistente de dispositivo de saída permanece fora do escopo desta fase.
 
 ## Scheduler desktop (Fase 5)
 
@@ -146,9 +145,18 @@ Categorias: `validation`, `not_found`, `permission_denied`, `unsupported`, `io`,
 - `RingOccurrence` valida ocorrência/alarme/horário, persiste `firing` antes do áudio, inicia `AlarmAudioService` e é idempotente. ``klok --ring <id>` e o callback single-instance usam o mesmo caso de uso; o shell Tauri mantém reconciliação inicial, ticker de 500 ms e detecção de salto de relógio/timezone para reconciliar.
 - Autostart, bandeja Tauri, notificações best-effort e relatório de capacidades/wake foram implementados; a validação física está em `docs/POWER_LIFECYCLE_MATRIX.md`.
 
-## Próximos passos técnicos (Fase 6)
+## Interface desktop (Fase 6)
 
-1. Expor comandos IPC tipados para alarmes, timer, cronômetro, biblioteca, áudio, playlists, settings, exportação/importação e status de plataforma.
-2. Construir a interface completa (relógio/dashboard, alarmes, tela de alarme ativo, timer, cronômetro, biblioteca/pré-escuta, settings) com tokens, acessibilidade e estados vazios/loading/erro.
-3. Integrar mutações de alarmes à reconciliação e o controle de áudio/persistência à UI.
-4. Adicionar testes de componente e preparar E2E/instaladores na Fase 7.
+- `App.tsx` mantém o estado global (settings, alarmes, mídia, playlists, áudio, dispositivo, plataforma, alarmes ativos, relógio), registra listeners de eventos, faz refresh após mutações e renderiza o shell com navegação lateral, skip link, topbar, banner de timer concluído, overlay de alarme ativo e toast de erro.
+- `lib/api.ts` centraliza DTOs, comandos `invoke`, listeners (`@tauri-apps/api/event`), diálogos nativos (`@tauri-apps/plugin-dialog`) e helpers de settings. `lib/format.ts`/`lib/time.ts` concentram formatação de durações, recorrência, datas e relógio 12/24 h.
+- Páginas: `ClockPage` (dashboard, próximo alarme, confiabilidade do scheduler, atalhos), `AlarmsPage` (lista + editor modal com recorrência, som, volume, fade-in e soneca; teste de som), `TimerPage` (presets, múltiplos timers, pausa/retomada/reinício/alerta), `StopwatchPage` (voltas e parciais monotônicas), `LibraryPage` (importação com progresso, busca, pré-escuta, relink, playlists) e `SettingsPage` (relógio, áudio/dispositivos, comportamento, autostart, `timer.maxActive`, status do scheduler e reconciliação).
+- `components/Ui.tsx` fornece ícones SVG, botões, toggle, badges, modais com foco/Escape, estados vazios/loading/erro e campos. `styles.css` define tokens monocromáticos escuros, layout responsivo (sidebar horizontal em telas estreitas) e redução de movimento.
+- Áudio de alerta de timer: ao concluir, o backend persiste `completed`, inicia o som de fallback com `OccurrenceId` sintético derivado do `TimerId` e emite `timer://completed`; a UI mostra banner com ação "Parar alerta" (`timer_stop_alert`). O teste de som de alarme usa o mesmo padrão com `alarm_test_sound`/`alarm_stop_test_sound`.
+- Acessibilidade: landmarks, `aria-current`, `aria-modal`, `role="alertdialog"` no alarme ativo, `role="alert"`/`role="status"` para erros e avisos, labels explícitos, foco visível e respeito a `prefers-reduced-motion`. Detalhes em `docs/UI.md`.
+
+## Próximos passos técnicos (Fase 7)
+
+1. Implementar exportação/importação de dados (backup JSON versionado com validação e confirmação) e comandos/UI correspondentes.
+2. Adicionar E2E (`tauri-driver`/Playwright) e roteiro de testes manuais em hardware real (bandeja, autostart, áudio, wake/suspensão, XDG/systemd e Windows).
+3. Medir ciclo de vida e consumo de CPU/memória em repouso e com alarme/timer ativos; documentar orçamento e resultados.
+4. Preparar instaladores/ícones/metadados (NSIS, AppImage/deb, PKGBUILD), changelog e release 1.0.0 com workflow de release.

@@ -1,3 +1,5 @@
+mod commands;
+mod dto;
 mod runtime;
 mod state;
 
@@ -5,48 +7,14 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use klok_application::clock::GetClockSnapshot;
 use klok_application::ports::Clock;
 use klok_infrastructure::SystemClock;
 use klok_platform::LaunchMode;
-use serde::Serialize;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{App, AppHandle, Manager, State};
+use tauri::{App, AppHandle, Manager};
 
 pub use state::{AppState, default_data_dir};
-
-/// IPC DTO for the current clock snapshot. Domain/application types are not
-/// exposed directly to the frontend.
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ClockDto {
-    utc_iso: String,
-    local_iso: String,
-    local_date: String,
-    local_time: String,
-    weekday_iso: u8,
-    timezone_id: String,
-    utc_offset_seconds: i32,
-    unix_timestamp_ms: i64,
-}
-
-#[tauri::command]
-fn clock_get_current(state: State<'_, AppState>) -> ClockDto {
-    let snapshot = GetClockSnapshot::new(state.clock.clone()).execute();
-    let local = snapshot.local;
-
-    ClockDto {
-        utc_iso: snapshot.utc.to_rfc3339(),
-        local_iso: local.to_rfc3339(),
-        local_date: local.format("%Y-%m-%d").to_string(),
-        local_time: local.format("%H:%M:%S").to_string(),
-        weekday_iso: snapshot.weekday.iso_number(),
-        timezone_id: snapshot.timezone_id,
-        utc_offset_seconds: local.offset().local_minus_utc(),
-        unix_timestamp_ms: snapshot.utc.timestamp_millis(),
-    }
-}
 
 fn setup_tray(app: &App) -> tauri::Result<()> {
     let show_item = MenuItem::with_id(app, "show", "Abrir Klok", true, None::<&str>)?;
@@ -123,6 +91,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             handle_forwarded_args(app, &args);
         }))
+        .plugin(tauri_plugin_dialog::init())
         .manage(app_state)
         .setup(move |app| {
             if let Err(error) = setup_tray(app) {
@@ -145,7 +114,57 @@ pub fn run() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![clock_get_current])
+        .invoke_handler(tauri::generate_handler![
+            commands::clock_get_current,
+            commands::alarms_list,
+            commands::alarm_save,
+            commands::alarm_delete,
+            commands::alarm_set_enabled,
+            commands::alarms_active,
+            commands::alarm_dismiss,
+            commands::alarm_snooze,
+            commands::alarm_test_sound,
+            commands::alarm_stop_test_sound,
+            commands::audio_get_state,
+            commands::audio_list_devices,
+            commands::audio_preview_media,
+            commands::audio_preview_file,
+            commands::audio_stop_preview,
+            commands::audio_set_master_volume,
+            commands::audio_set_alarm_volume,
+            commands::media_list,
+            commands::media_import,
+            commands::media_refresh_availability,
+            commands::media_relink,
+            commands::media_delete,
+            commands::playlists_list,
+            commands::playlist_create,
+            commands::playlist_rename,
+            commands::playlist_delete,
+            commands::playlist_add_item,
+            commands::playlist_remove_item,
+            commands::playlist_reorder,
+            commands::timers_list,
+            commands::timer_create,
+            commands::timer_start,
+            commands::timer_pause,
+            commands::timer_resume,
+            commands::timer_cancel,
+            commands::timer_restart,
+            commands::timer_stop_alert,
+            commands::timer_delete,
+            commands::stopwatch_get,
+            commands::stopwatch_start,
+            commands::stopwatch_stop,
+            commands::stopwatch_lap,
+            commands::stopwatch_reset,
+            commands::settings_get_all,
+            commands::settings_set,
+            commands::platform_get_status,
+            commands::platform_set_autostart,
+            commands::scheduler_reconcile,
+            commands::window_hide,
+        ])
         .run(tauri::generate_context!())
         .expect("failed to run Klok");
 }

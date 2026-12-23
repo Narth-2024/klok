@@ -1,6 +1,16 @@
 export const DEFAULT_TIMEZONE = "UTC";
 
-export function formatClockTime(date: Date, showSeconds = true): string {
+export function formatClockTime(date: Date, showSeconds = true, use24Hour = true): string {
+  if (!use24Hour) {
+    const hours12 = date.getHours() % 12 || 12;
+    const hours = String(hours12).padStart(2, "0");
+    const minutes = String(date.getMinutes()).padStart(2, "0");
+    const suffix = date.getHours() >= 12 ? "PM" : "AM";
+    if (!showSeconds) return `${hours}:${minutes} ${suffix}`;
+    const seconds = String(date.getSeconds()).padStart(2, "0");
+    return `${hours}:${minutes}:${seconds} ${suffix}`;
+  }
+
   const hours = String(date.getHours()).padStart(2, "0");
   const minutes = String(date.getMinutes()).padStart(2, "0");
 

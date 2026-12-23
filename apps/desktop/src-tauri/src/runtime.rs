@@ -2,8 +2,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
-use klok_application::ports::{AlarmRepository, OccurrenceRepository};
-use klok_application::{AppError, RingOutcome};
+use klok_application::ports::{AlarmRepository, OccurrenceRepository, SettingsRepository};
+use klok_application::{AppError, ReconcileReport, RingOutcome};
 use klok_domain::{OccurrenceId, OccurrenceStatus};
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -71,10 +71,20 @@ pub async fn trigger_occurrence(
                     }
                 })
                 .unwrap_or_else(|| "Alarme".to_owned());
-            let body = format!("Alarme disparado às {}", occurrence.scheduled_at_utc());
-            drop(tauri::async_runtime::spawn_blocking(move || {
-                klok_platform::notify(&title, &body);
-            }));
+            let notifications_enabled = state
+                .settings
+                .get("behavior.notifications")
+                .await
+                .ok()
+                .flatten()
+                .and_then(|value| value.as_bool())
+                .unwrap_or(true);
+            if notifications_enabled {
+                let body = format!("Alarme disparado às {}", occurrence.scheduled_at_utc());
+                drop(tauri::async_runtime::spawn_blocking(move || {
+                    klok_platform::notify(&title, &body);
+                }));
+            }
         }
         RingOutcome::AlreadyFiring { occurrence, .. } => {
             let _ = app.emit(RING_EVENT, occurrence.id().to_string());
@@ -85,12 +95,13 @@ pub async fn trigger_occurrence(
 }
 
 /// Reconciles persisted alarms with the scheduler and fires due occurrences.
-pub async fn reconcile_and_fire(app: &AppHandle) -> Result<(), AppError> {
+pub async fn reconcile_and_fire(app: &AppHandle) -> Result<ReconcileReport, AppError> {
     let state = app.state::<AppState>();
     let report = {
         let _guard = state.operation_lock.lock().await;
         state.reconcile.execute().await?
     };
+    let result = report.clone();
 
     for failure in &report.failures {
         eprintln!("klok: scheduler: {failure}");
@@ -110,7 +121,7 @@ pub async fn reconcile_and_fire(app: &AppHandle) -> Result<(), AppError> {
             emit_error(app, error.to_string());
         }
     }
-    Ok(())
+    Ok(result)
 }
 
 async fn fire_due_occurrences(app: &AppHandle, now: DateTime<Utc>) {
@@ -225,6 +236,9 @@ pub fn spawn_runtime(app: AppHandle) {
                 }
             } else {
                 fire_due_occurrences(&app, current.now).await;
+            }
+            if let Err(error) = crate::commands::poll_timers(&app).await {
+                eprintln!("klok: falha ao verificar timers: {error}");
             }
             previous = current;
         }

@@ -2,7 +2,7 @@
 
 Aplicativo desktop **local-first** de relógio, alarmes, temporizadores, cronômetro e biblioteca de áudio local.
 
-> **Status:** Fases 0 a 5 concluídas em Linux (base do sistema, domínio, persistência SQLite/SQLx, biblioteca de mídia local, motor de áudio e scheduler desktop com reconciliação). A compilação em Windows e a validação física de wake/suspensão serão confirmadas via CI e matriz manual. A interface completa de alarmes, timer, cronômetro, biblioteca e settings entra na Fase 6.
+> **Status:** Fases 0 a 6 concluídas em Linux (base do sistema, domínio, persistência SQLite/SQLx, biblioteca de mídia local, motor de áudio, scheduler desktop com reconciliação e interface completa). A compilação em Windows, a validação física de wake/suspensão e a matriz manual em hardware real serão confirmadas via CI e Fase 7. A Fase 7 (E2E, exportação/importação, instaladores e release 1.0) é a próxima etapa.
 
 ## Decisões principais
 
@@ -99,7 +99,7 @@ pnpm build
 
 O CI em `.github/workflows/ci.yml` executa lint, testes e build do frontend e, em matriz Ubuntu + Windows, `fmt`, `clippy` e testes Rust. No Linux o job instala `libasound2-dev` e `pkg-config` além das dependências do Tauri.
 
-O motor de áudio da Fase 4 expõe reprodução em streaming, preview isolado, fila de alarmes simultâneos e fallback embutido; ele ainda não está conectado ao IPC/Tauri nem à UI (Fases 5–6). Veja [ADR-005](docs/ADR/005-audio-local.md) e [ADR-015](docs/ADR/015-politica-audio-alarmes.md).
+O motor de áudio expõe reprodução em streaming, preview isolado, fila de alarmes simultâneos e fallback embutido, conectado ao shell Tauri e à biblioteca/pré-escuta na interface (Fases 4–6). O frontend usa IPC tipado (`apps/desktop/src/lib/api.ts`) e testes Vitest/Testing Library; veja [ADR-005](docs/ADR/005-audio-local.md), [ADR-015](docs/ADR/015-politica-audio-alarmes.md) e [UI](docs/UI.md).
 
 ## Fluxo Git
 
@@ -114,6 +114,7 @@ O motor de áudio da Fase 4 expõe reprodução em streaming, preview isolado, f
 - [Especificação do produto](docs/PRODUCT_SPEC.md)
 - [Banco de dados](docs/DATABASE.md)
 - [Comportamento por plataforma](docs/PLATFORM_BEHAVIOR.md)
+- [Interface desktop](docs/UI.md)
 - [Roadmap e status das fases](docs/ROADMAP.md)
 - [Registro de decisões (ADRs)](docs/ADR/README.md)
 

@@ -69,10 +69,12 @@ Sequência recomendada para uma pessoa desenvolvendo e aprendendo partes do stac
 
 ## Fase 6 — Interface desktop (7–14 dias)
 
-- [ ] Tokens visuais, tipografia, espaçamento e componentes.
-- [ ] Navegação e dashboard do relógio; lista e editor de alarmes; tela de alarme ativo.
-- [ ] Timer e cronômetro; biblioteca e pré-escuta; settings e status de permissões.
-- [ ] Estados vazios/loading/erro e acessibilidade.
+- [x] Tokens visuais, tipografia, espaçamento e componentes (`styles.css` monocromático escuro com foco visível, responsividade e `prefers-reduced-motion`; primitivas em `components/Ui.tsx`).
+- [x] Navegação e dashboard do relógio; lista e editor de alarmes; tela de alarme ativo (`App.tsx`, `ClockPage`, `AlarmsPage`, `AlarmOverlay`; eventos `alarm://ringing`, `alarm://error`, `scheduler://reconciled`).
+- [x] Timer e cronômetro; biblioteca e pré-escuta; settings e status de permissões (`TimerPage`, `StopwatchPage`, `LibraryPage`, `SettingsPage`; IPC tipado em `commands.rs`/`dto.rs` e `lib/api.ts`).
+- [x] Estados vazios/loading/erro e acessibilidade (skip link, `aria-current`, `role=dialog`/`alertdialog`, foco em modais, labels, toasts de erro, testes Vitest/Testing Library).
+
+**Critério de saída:** `pnpm lint`, `pnpm test` (25 testes: API, formatação, relógio, shell/navegação, overlay, settings, eventos) e `pnpm build` passam; `cargo fmt --check`, `clippy -D warnings` e `cargo test --workspace` passam. O shell Tauri expõe comandos IPC para relógio, alarmes, áudio, biblioteca, playlists, timers, cronômetro, settings e plataforma; timers concluem com alerta sonoro e `timer://completed`; `timer.maxActive` é aplicado no backend. A validação visual/interativa em janela real e a matriz manual permanecem na Fase 7. Detalhes de UI em `docs/UI.md`.
 
 ## Fase 7 — Integração, estabilização e release desktop (4–8 dias)
 
@@ -94,15 +96,15 @@ Sequência recomendada para uma pessoa desenvolvendo e aprendendo partes do stac
 | CW-002 | Entidades e regras de alarme | P0 | Concluído (Fase 1) |
 | CW-003 | Cálculo de recorrência/timezone/DST | P0 | Concluído (Fase 1) |
 | CW-004 | SQLite + migrations + repositories | P0 | Concluído (Fase 2) |
-| CW-005 | CRUD de alarmes persistido | P0 | Concluído (Fase 2; sem IPC/UI ainda) |
+| CW-005 | CRUD de alarmes persistido | P0 | Concluído (Fases 2 e 6: SQLite + IPC/UI) |
 | CW-006 | Scheduler port + fallback ativo | P0 | Concluído (Fase 5) |
-| CW-007 | Áudio local e parar reprodução | P0 | Concluído (Fase 4; backend sem IPC/UI) |
-| CW-008 | Vincular áudio ao alarme | P0 | Concluído no motor (Fase 4; resolução via biblioteca, fallback e preview; integração scheduler/UI nas Fases 5–6) |
-| CW-009 | Snooze/dismiss/idempotência | P0 | Domínio/casos de uso (Fase 1) + persistência SQLite (Fase 2) + stop de sessão de áudio (Fase 4); integração scheduler/UI nas Fases 5–6 |
+| CW-007 | Áudio local e parar reprodução | P0 | Concluído (Fases 4 e 6: motor + IPC/UI) |
+| CW-008 | Vincular áudio ao alarme | P0 | Concluído (Fases 4–6: resolução via biblioteca, fallback, preview e seleção na UI) |
+| CW-009 | Snooze/dismiss/idempotência | P0 | Concluído (Fases 1–6: domínio, SQLite, áudio, scheduler e tela de alarme ativo) |
 | CW-010 | Adaptadores Windows/Linux | P0 | Concluído (Fase 5; validação física Windows/wake na matriz manual) |
-| CW-011 | UI relógio e alarmes | P0 | Base de relógio pronta (Fase 0); telas na Fase 6 |
-| CW-012 | Timer e cronômetro | P1 | Domínio pronto (Fase 1); UI na Fase 6 |
-| CW-013 | Biblioteca e playlists | P1 | Concluído (Fase 3; sem IPC/UI; áudio/pré-escuta no motor da Fase 4) |
+| CW-011 | UI relógio e alarmes | P0 | Concluído (Fase 6) |
+| CW-012 | Timer e cronômetro | P1 | Concluído (Fases 1 e 6) |
+| CW-013 | Biblioteca e playlists | P1 | Concluído (Fases 3, 4 e 6: scanner, áudio, IPC/UI e pré-escuta) |
 | CW-014 | Tray/autostart/notificações | P1 | Concluído (Fase 5; bandeja/autostart e notificação Linux best-effort) |
 | CW-015 | Exportação/importação | P1 | Pendente |
 | CW-016 | Instaladores e release | P0 | Pendente |

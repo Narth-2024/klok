@@ -11,6 +11,7 @@ pub mod clock;
 pub mod database;
 pub mod media_repository;
 pub mod media_scanner;
+pub mod monotonic;
 pub mod occurrence_repository;
 pub mod playlist_repository;
 pub mod rodio_audio;
@@ -22,6 +23,7 @@ pub use clock::SystemClock;
 pub use database::SqliteDatabase;
 pub use media_repository::SqliteMediaRepository;
 pub use media_scanner::FileSystemMediaScanner;
+pub use monotonic::SystemMonotonicClock;
 pub use occurrence_repository::SqliteOccurrenceRepository;
 pub use playlist_repository::SqlitePlaylistRepository;
 pub use rodio_audio::{

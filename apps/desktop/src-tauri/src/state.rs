@@ -1,13 +1,14 @@
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex as StdMutex};
 
 use klok_application::ports::{AudioOutput, Clock, SchedulerPort, SettingsRepository};
 use klok_application::{AlarmAudioService, AppError, AudioEngine, ReconcileAlarms, RingOccurrence};
+use klok_domain::Stopwatch;
 use klok_infrastructure::{
     RodioAudioOutput, SqliteAlarmRepository, SqliteDatabase, SqliteMediaRepository,
     SqliteOccurrenceRepository, SqlitePlaylistRepository, SqliteSettingsRepository,
-    SqliteTimerRepository,
+    SqliteTimerRepository, SystemMonotonicClock,
 };
 use klok_platform::{ProcessScheduler, SchedulerRuntime};
 use tokio::sync::Mutex;
@@ -23,6 +24,8 @@ pub struct AppState {
     pub media: Arc<SqliteMediaRepository>,
     pub playlists: Arc<SqlitePlaylistRepository>,
     pub timers: Arc<SqliteTimerRepository>,
+    pub monotonic_clock: Arc<SystemMonotonicClock>,
+    pub stopwatch: StdMutex<Stopwatch>,
     pub audio_engine: Arc<AudioEngine>,
     pub audio_service: AlarmAudioService,
     pub scheduler: Arc<dyn SchedulerPort>,
@@ -32,6 +35,8 @@ pub struct AppState {
     /// Serializes reconcile, ring and alarm mutation operations so persisted
     /// occurrences and scheduler registrations never race.
     pub operation_lock: Mutex<()>,
+    /// Serializes timer persistence, completion detection and alert audio.
+    pub timer_lock: Mutex<()>,
     pub close_to_tray: AtomicBool,
 }
 
@@ -87,6 +92,19 @@ impl AppState {
             .flatten()
             .and_then(|value| value.as_bool())
             .unwrap_or(false);
+        let master_volume = settings
+            .get("audio.masterVolume")
+            .await
+            .ok()
+            .flatten()
+            .and_then(|value| value.as_f64())
+            .map(|value| value as f32)
+            .filter(|value| (0.0..=1.0).contains(value))
+            .unwrap_or(1.0);
+        audio_engine
+            .set_master_volume(master_volume)
+            .await
+            .map_err(|error| AppError::Storage(error.to_string()))?;
 
         Ok(Self {
             clock,
@@ -98,6 +116,8 @@ impl AppState {
             media,
             playlists,
             timers,
+            monotonic_clock: Arc::new(SystemMonotonicClock::new()),
+            stopwatch: StdMutex::new(Stopwatch::new()),
             audio_engine,
             audio_service,
             scheduler,
@@ -105,6 +125,7 @@ impl AppState {
             reconcile,
             ring,
             operation_lock: Mutex::new(()),
+            timer_lock: Mutex::new(()),
             close_to_tray: AtomicBool::new(close_to_tray),
         })
     }
