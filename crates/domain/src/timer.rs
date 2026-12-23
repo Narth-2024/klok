@@ -52,6 +52,52 @@ impl Timer {
         self.paused_at
     }
 
+    pub const fn started_at(&self) -> Option<MonotonicInstant> {
+        self.started_at
+    }
+
+    /// Remaining duration as last persisted/updated in memory.
+    pub const fn remaining(&self) -> DurationMs {
+        self.remaining
+    }
+
+    /// Rebuild a timer from persistence with explicit invariants.
+    pub fn restore(
+        id: TimerId,
+        duration: DurationMs,
+        state: TimerState,
+        started_at: Option<MonotonicInstant>,
+        paused_at: Option<MonotonicInstant>,
+        remaining: DurationMs,
+    ) -> Result<Self, DomainError> {
+        if duration.is_zero() || remaining > duration {
+            return Err(DomainError::InvalidDuration);
+        }
+
+        let valid = match state {
+            TimerState::Idle => {
+                started_at.is_none() && paused_at.is_none() && remaining == duration
+            }
+            TimerState::Running => started_at.is_some() && paused_at.is_none(),
+            TimerState::Paused => started_at.is_none() && paused_at.is_some(),
+            TimerState::Completed => started_at.is_none() && remaining.is_zero(),
+            TimerState::Cancelled => started_at.is_none() && paused_at.is_none(),
+        };
+
+        if !valid {
+            return Err(DomainError::InvalidTimerData);
+        }
+
+        Ok(Self {
+            id,
+            duration,
+            state,
+            started_at,
+            paused_at,
+            remaining,
+        })
+    }
+
     /// Remaining duration at the current clock instant without mutating state.
     pub fn remaining_at(&self, clock: &dyn MonotonicClock) -> DurationMs {
         match (self.state, self.started_at) {
@@ -238,6 +284,50 @@ mod tests {
         assert_eq!(
             timer.start(&clock),
             Err(DomainError::InvalidTimerTransition)
+        );
+    }
+
+    #[test]
+    fn restore_rehydrates_valid_state_and_rejects_inconsistent_data() {
+        let clock = TestClock::new(1_000);
+        let mut timer = timer(10);
+        timer.start(&clock).unwrap();
+        clock.set(4_000);
+        timer.pause(&clock).unwrap();
+
+        let restored = Timer::restore(
+            timer.id(),
+            timer.duration(),
+            timer.state(),
+            timer.started_at(),
+            timer.paused_at(),
+            timer.remaining(),
+        )
+        .unwrap();
+        assert_eq!(restored, timer);
+        assert_eq!(restored.remaining(), DurationMs::from_secs(7));
+
+        assert_eq!(
+            Timer::restore(
+                TimerId::new(),
+                DurationMs::from_secs(10),
+                TimerState::Running,
+                None,
+                None,
+                DurationMs::from_secs(10),
+            ),
+            Err(DomainError::InvalidTimerData)
+        );
+        assert_eq!(
+            Timer::restore(
+                TimerId::new(),
+                DurationMs::from_secs(10),
+                TimerState::Paused,
+                None,
+                Some(MonotonicInstant::from_millis(4_000)),
+                DurationMs::from_secs(11),
+            ),
+            Err(DomainError::InvalidDuration)
         );
     }
 }

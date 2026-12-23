@@ -1,7 +1,7 @@
 # ADR-004 — SQLite + SQLx para persistência local
 
-- **Status:** Planejada — implementação na Fase 2
-- **Data:** 2026-12-23
+- **Status:** Aceita — implementada na Fase 2
+- **Data:** 2026-12-23 (implementação concluída na Fase 2)
 
 ## Contexto
 

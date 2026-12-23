@@ -9,6 +9,15 @@ pub enum AppError {
     #[error("occurrence not found: {0}")]
     OccurrenceNotFound(OccurrenceId),
 
+    #[error("database error: {0}")]
+    Database(String),
+
+    #[error("database failed integrity check: {0}")]
+    DatabaseCorrupted(String),
+
+    #[error("database migration failed: {0}")]
+    Migration(String),
+
     #[error("storage error: {0}")]
     Storage(String),
 }

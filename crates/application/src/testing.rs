@@ -3,8 +3,9 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Mutex;
 
+use async_trait::async_trait;
 use chrono::{DateTime, Duration, FixedOffset, Utc};
-use klok_domain::{AlarmOccurrence, MonotonicClock, MonotonicInstant, OccurrenceId};
+use klok_domain::{AlarmId, AlarmOccurrence, MonotonicClock, MonotonicInstant, OccurrenceId};
 
 use crate::{
     AppError,
@@ -165,8 +166,9 @@ impl InMemoryOccurrenceRepository {
     }
 }
 
+#[async_trait]
 impl OccurrenceRepository for InMemoryOccurrenceRepository {
-    fn get(&self, id: OccurrenceId) -> Result<Option<AlarmOccurrence>, AppError> {
+    async fn get(&self, id: OccurrenceId) -> Result<Option<AlarmOccurrence>, AppError> {
         Ok(self
             .occurrences
             .lock()
@@ -175,11 +177,33 @@ impl OccurrenceRepository for InMemoryOccurrenceRepository {
             .cloned())
     }
 
-    fn save(&self, occurrence: &AlarmOccurrence) -> Result<(), AppError> {
+    async fn save(&self, occurrence: &AlarmOccurrence) -> Result<(), AppError> {
         self.occurrences
             .lock()
             .expect("occurrence repo lock poisoned")
             .insert(occurrence.id(), occurrence.clone());
         Ok(())
+    }
+
+    async fn list_by_alarm(&self, alarm_id: AlarmId) -> Result<Vec<AlarmOccurrence>, AppError> {
+        let mut occurrences: Vec<_> = self
+            .occurrences
+            .lock()
+            .expect("occurrence repo lock poisoned")
+            .values()
+            .filter(|occurrence| occurrence.alarm_id() == alarm_id)
+            .cloned()
+            .collect();
+        occurrences.sort_by_key(AlarmOccurrence::scheduled_at_utc);
+        Ok(occurrences)
+    }
+
+    async fn delete(&self, id: OccurrenceId) -> Result<bool, AppError> {
+        Ok(self
+            .occurrences
+            .lock()
+            .expect("occurrence repo lock poisoned")
+            .remove(&id)
+            .is_some())
     }
 }

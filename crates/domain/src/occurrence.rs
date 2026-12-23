@@ -46,6 +46,33 @@ impl AlarmOccurrence {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
+    pub fn restore(
+        id: OccurrenceId,
+        alarm_id: AlarmId,
+        scheduled_at_utc: DateTime<Utc>,
+        local_datetime: DateTime<Tz>,
+        status: OccurrenceStatus,
+        fired_at: Option<DateTime<Utc>>,
+        dismissed_at: Option<DateTime<Utc>>,
+        snoozed_until_utc: Option<DateTime<Utc>>,
+    ) -> Result<Self, DomainError> {
+        if id != OccurrenceId::deterministic(alarm_id, scheduled_at_utc) {
+            return Err(DomainError::InvalidOccurrenceData);
+        }
+
+        Ok(Self {
+            id,
+            alarm_id,
+            scheduled_at_utc,
+            local_datetime,
+            status,
+            fired_at,
+            dismissed_at,
+            snoozed_until_utc,
+        })
+    }
+
     pub const fn id(&self) -> OccurrenceId {
         self.id
     }
@@ -242,5 +269,37 @@ mod tests {
         occ.start_firing(instant(12, 0)).unwrap();
         occ.mark_fired().unwrap();
         assert_eq!(occ.status(), OccurrenceStatus::Fired);
+    }
+
+    #[test]
+    fn restore_requires_deterministic_id_and_preserves_state() {
+        let mut occ = occurrence();
+        occ.start_firing(instant(12, 0)).unwrap();
+
+        let restored = AlarmOccurrence::restore(
+            occ.id(),
+            occ.alarm_id(),
+            occ.scheduled_at_utc(),
+            *occ.local_datetime(),
+            occ.status(),
+            occ.fired_at(),
+            occ.dismissed_at(),
+            occ.snoozed_until_utc(),
+        )
+        .unwrap();
+        assert_eq!(restored, occ);
+
+        let other_id = OccurrenceId::deterministic(AlarmId::new(), occ.scheduled_at_utc());
+        let result = AlarmOccurrence::restore(
+            other_id,
+            occ.alarm_id(),
+            occ.scheduled_at_utc(),
+            *occ.local_datetime(),
+            occ.status(),
+            occ.fired_at(),
+            occ.dismissed_at(),
+            occ.snoozed_until_utc(),
+        );
+        assert_eq!(result, Err(DomainError::InvalidOccurrenceData));
     }
 }

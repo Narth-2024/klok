@@ -17,14 +17,18 @@ license = "MIT"
 authors = ["Nathan Bortolini da Silva"]
 
 [workspace.dependencies]
+async-trait = "0.1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
 chrono-tz = "0.10"
 iana-time-zone = "0.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "macros"] }
 tauri = { version = "2", features = [] }
 tauri-build = { version = "2", features = [] }
+tempfile = "3"
 thiserror = "2"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 uuid = { version = "1", features = ["serde", "v5", "v7"] }
 klok-domain = { path = "crates/domain" }
 klok-application = { path = "crates/application" }

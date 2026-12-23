@@ -31,17 +31,17 @@ impl ScheduleNextOccurrence {
         }
     }
 
-    pub fn execute(&self, alarm: &Alarm) -> Result<Option<AlarmOccurrence>, AppError> {
+    pub async fn execute(&self, alarm: &Alarm) -> Result<Option<AlarmOccurrence>, AppError> {
         let Some(occurrence) = alarm.next_occurrence_after(self.clock.now_utc())? else {
             return Ok(None);
         };
 
-        if let Some(existing) = self.occurrences.get(occurrence.id())? {
+        if let Some(existing) = self.occurrences.get(occurrence.id()).await? {
             self.scheduler.schedule(&existing)?;
             return Ok(Some(existing));
         }
 
-        self.occurrences.save(&occurrence)?;
+        self.occurrences.save(&occurrence).await?;
         self.scheduler.schedule(&occurrence)?;
         Ok(Some(occurrence))
     }
@@ -70,10 +70,11 @@ impl FireOccurrence {
         Self { clock, occurrences }
     }
 
-    pub fn execute(&self, occurrence_id: OccurrenceId) -> Result<FireOutcome, AppError> {
+    pub async fn execute(&self, occurrence_id: OccurrenceId) -> Result<FireOutcome, AppError> {
         let mut occurrence = self
             .occurrences
-            .get(occurrence_id)?
+            .get(occurrence_id)
+            .await?
             .ok_or(AppError::OccurrenceNotFound(occurrence_id))?;
         let now = self.clock.now_utc();
 
@@ -88,7 +89,7 @@ impl FireOccurrence {
         }
 
         occurrence.start_firing(now)?;
-        self.occurrences.save(&occurrence)?;
+        self.occurrences.save(&occurrence).await?;
         Ok(FireOutcome::Triggered(occurrence))
     }
 }

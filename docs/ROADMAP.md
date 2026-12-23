@@ -32,11 +32,13 @@ Sequência recomendada para uma pessoa desenvolvendo e aprendendo partes do stac
 
 ## Fase 2 — Persistência local (2–4 dias)
 
-- [ ] Schema SQLite e migrations versionadas (esboço em `DATABASE.md`).
-- [ ] Repositories SQLx; foreign keys, transações e índices.
-- [ ] CRUD de alarmes, dias de repetição e configurações.
-- [ ] Persistir ocorrências e estado de timers quando necessário.
-- [ ] Testar upgrade de schema e recuperação de banco.
+- [x] Schema SQLite e migrations versionadas (`migrations/0001_core_schema.sql`, `0002_query_indexes.sql`; detalhes em `DATABASE.md`).
+- [x] Repositories SQLx; foreign keys, transações e índices (via `SqliteDatabase::open` e pragmas por conexão).
+- [x] CRUD de alarmes, dias de repetição e configurações (`SqliteAlarmRepository`, `SqliteSettingsRepository`).
+- [x] Persistir ocorrências e estado de timers quando necessário (`SqliteOccurrenceRepository`, `SqliteTimerRepository`).
+- [x] Testar upgrade de schema e recuperação de banco (migração v1→v2 com dados preservados, rollback transacional, cascata de FK, banco corrompido tipado e reabertura).
+
+**Critério de saída:** dados sobrevivem ao encerramento; repositories SQLx cobertos por testes de integração em `tests/integration/tests/phase2_persistence.rs`. O banco ainda não está conectado à UI/Tauri — isso entra junto aos casos de uso e telas nas fases seguintes.
 
 ## Fase 3 — Biblioteca de mídia (3–6 dias)
 
@@ -85,12 +87,12 @@ Sequência recomendada para uma pessoa desenvolvendo e aprendendo partes do stac
 | CW-001 | Workspace Rust e build desktop mínimo | P0 | Concluído (Fase 0) |
 | CW-002 | Entidades e regras de alarme | P0 | Concluído (Fase 1) |
 | CW-003 | Cálculo de recorrência/timezone/DST | P0 | Concluído (Fase 1) |
-| CW-004 | SQLite + migrations + repositories | P0 | Pendente |
-| CW-005 | CRUD de alarmes persistido | P0 | Pendente |
+| CW-004 | SQLite + migrations + repositories | P0 | Concluído (Fase 2) |
+| CW-005 | CRUD de alarmes persistido | P0 | Concluído (Fase 2; sem IPC/UI ainda) |
 | CW-006 | Scheduler port + fallback ativo | P0 | Pendente |
 | CW-007 | Áudio local e parar reprodução | P0 | Pendente |
 | CW-008 | Vincular áudio ao alarme | P0 | Pendente |
-| CW-009 | Snooze/dismiss/idempotência | P0 | Domínio e caso de uso prontos (Fase 1); integração na Fase 4/5 |
+| CW-009 | Snooze/dismiss/idempotência | P0 | Domínio/casos de uso (Fase 1) + persistência SQLite (Fase 2); integração na Fase 4/5 |
 | CW-010 | Adaptadores Windows/Linux | P0 | Pendente |
 | CW-011 | UI relógio e alarmes | P0 | Base de relógio pronta (Fase 0); telas na Fase 6 |
 | CW-012 | Timer e cronômetro | P1 | Domínio pronto (Fase 1); UI na Fase 6 |

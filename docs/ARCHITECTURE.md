@@ -37,8 +37,8 @@ Tauri Shell (apps/desktop/src-tauri — klok-tauri)
 | Crate | Responsabilidade | Estado atual |
 |---|---|---|
 | `klok-domain` | Entidades, value objects, regras puras, erros de domínio | `Alarm`, `AlarmSchedule`, `AlarmOccurrence`, `Timer`, `Stopwatch`, recorrência/DST, IDs determinísticos e relógio monotônico |
-| `klok-application` | Casos de uso e portas/interfaces | Portas `Clock`, `OccurrenceRepository` e `SchedulerPort`; casos de uso de relógio, agendamento e disparo idempotente; `FakeClock`/fakes de teste |
-| `klok-infrastructure` | Implementações concretas de portas | `SystemClock` (relógio do SO + timezone IANA) |
+| `klok-application` | Casos de uso e portas/interfaces | Portas `Clock`, `SchedulerPort` e repositories assíncronos (`AlarmRepository`, `OccurrenceRepository`, `SettingsRepository`, `TimerRepository`); casos de uso de relógio, agendamento e disparo idempotente; `FakeClock`/fakes de teste |
+| `klok-infrastructure` | Implementações concretas de portas | `SystemClock`; `SqliteDatabase` (migrations embutidas, integridade, FK/WAL); repositories SQLx de alarmes, ocorrências, configurações e timers |
 | `klok-platform` | Traits e adaptadores específicos de SO | Detecção básica de SO/arquitetura; adaptadores nativos na Fase 5 |
 | `klok-tauri` | Composição, comandos, eventos, DTOs IPC | Comando `clock_get_current`, `AppState`, janela e capabilities |
 
@@ -99,13 +99,23 @@ Categorias: `validation`, `not_found`, `permission_denied`, `unsupported`, `io`,
 
 - Unitários Rust: regras de domínio, tempo, DST, recorrência, transições de estado.
 - Integração de caso de uso: `crates/*/tests` com relógio/agendador falsos.
+- Integração de persistência: `tests/integration/tests/phase2_persistence.rs` (CRUD transacional, FK/cascata, ocorrências, settings, timers, upgrade v1→v2, banco corrompido).
 - Frontend: Vitest + Testing Library.
 - E2E: Playwright / `tauri-driver` a partir da Fase 6/7.
 - Plataforma: matriz manual documentada (boot, resume, tray, áudio, permissões).
 
-## Próximos passos técnicos (Fase 2)
+## Persistência local (Fase 2)
 
-1. Definir schema SQLite e migrations versionadas (esboço em `DATABASE.md`).
-2. Implementar repositories SQLx para alarmes, dias de repetição, ocorrências e configurações.
-3. Ativar foreign keys, transações e índices; testar upgrade de schema e recuperação de banco.
-4. Integrar os repositories concretos às portas já definidas na aplicação.
+- `SqliteDatabase::open(path)` cria o diretório se necessário, abre conexões com `foreign_keys = ON`, WAL, `busy_timeout`, verifica `PRAGMA integrity_check` e aplica as migrations embutidas (`migrations/`).
+- Erros de integridade retornam `AppError::DatabaseCorrupted`; falhas de migration retornam `AppError::Migration`; demais falhas retornam `AppError::Database`.
+- `SqliteAlarmRepository` salva alarme + `alarm_days` na mesma transação e usa `ON DELETE CASCADE` para dias/ocorrências.
+- `SqliteOccurrenceRepository` usa o `occurrence_id` determinístico como chave e respeita `UNIQUE(alarm_id, scheduled_at_utc)`.
+- Portas de persistência são assíncronas (`async-trait` + SQLx/Tokio) — ver ADR-013; relógio e scheduler continuam síncronos por enquanto.
+- `SqliteTimerRepository` persiste `TimerSnapshot` com tempo restante e metadados UTC, separando o relógio monotônico em memória da durabilidade.
+
+## Próximos passos técnicos (Fase 3)
+
+1. Implementar importação/scanner de arquivos de mídia locais com paths normalizados e verificação de permissões.
+2. Extrair metadados e duração; persistir em `media_files` via repository SQLx.
+3. Implementar busca, playlists e detecção de arquivo ausente/relink.
+4. Expor progresso de scan incremental por job e proteger operações longas fora da thread da UI.

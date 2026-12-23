@@ -84,6 +84,47 @@ impl Alarm {
         })
     }
 
+    /// Rebuild an alarm from persistence without changing its timestamps.
+    ///
+    /// Validates the same invariants as construction. Used by repository
+    /// adapters; callers must treat the arguments as untrusted stored data.
+    #[allow(clippy::too_many_arguments)]
+    pub fn restore(
+        id: AlarmId,
+        title: impl Into<String>,
+        enabled: bool,
+        local_time: LocalTime,
+        timezone_id: impl Into<String>,
+        recurrence: Recurrence,
+        sound_id: Option<String>,
+        volume: f32,
+        fade_in_ms: u32,
+        snooze_minutes: u32,
+        created_at: DateTime<Utc>,
+        updated_at: DateTime<Utc>,
+    ) -> Result<Self, DomainError> {
+        let timezone_id = timezone_id.into();
+        validate_timezone(&timezone_id)?;
+        validate_volume(volume)?;
+        if matches!(&recurrence, Recurrence::Weekly { days } if days.is_empty()) {
+            return Err(DomainError::EmptyRecurrence);
+        }
+        Ok(Self {
+            id,
+            title: title.into().trim().to_owned(),
+            enabled,
+            local_time,
+            timezone_id,
+            recurrence,
+            sound_id,
+            volume,
+            fade_in_ms,
+            snooze_minutes,
+            created_at,
+            updated_at,
+        })
+    }
+
     pub const fn id(&self) -> AlarmId {
         self.id
     }
@@ -322,5 +363,52 @@ mod tests {
         assert!(!alarm.enabled());
         assert_eq!(alarm.created_at(), now());
         assert_eq!(alarm.updated_at(), later);
+    }
+
+    #[test]
+    fn restore_preserves_fields_and_validates_invariants() {
+        let mut alarm = valid_alarm();
+        let later = now() + chrono::Duration::minutes(5);
+        alarm.set_title("Restaurado", later);
+        alarm.set_enabled(false, later);
+        alarm.set_sound(Some("sound-1".to_owned()), later);
+        alarm.set_volume(0.4, later).unwrap();
+        alarm.set_fade_in_ms(750, later);
+        alarm.set_snooze_minutes(12, later);
+
+        let restored = Alarm::restore(
+            alarm.id(),
+            alarm.title(),
+            alarm.enabled(),
+            alarm.local_time(),
+            alarm.timezone_id(),
+            alarm.recurrence().clone(),
+            alarm.sound_id().map(str::to_owned),
+            alarm.volume(),
+            alarm.fade_in_ms(),
+            alarm.snooze_minutes(),
+            alarm.created_at(),
+            alarm.updated_at(),
+        )
+        .unwrap();
+
+        assert_eq!(restored, alarm);
+        assert_eq!(
+            Alarm::restore(
+                alarm.id(),
+                alarm.title(),
+                alarm.enabled(),
+                alarm.local_time(),
+                alarm.timezone_id(),
+                alarm.recurrence().clone(),
+                None,
+                1.5,
+                alarm.fade_in_ms(),
+                alarm.snooze_minutes(),
+                alarm.created_at(),
+                alarm.updated_at(),
+            ),
+            Err(DomainError::InvalidVolume)
+        );
     }
 }

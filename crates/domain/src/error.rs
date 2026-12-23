@@ -24,6 +24,9 @@ pub enum DomainError {
     #[error("invalid occurrence state transition")]
     InvalidOccurrenceTransition,
 
+    #[error("persisted occurrence data violates invariants")]
+    InvalidOccurrenceData,
+
     #[error("snooze time must be after the current instant")]
     InvalidSnooze,
 
@@ -32,6 +35,9 @@ pub enum DomainError {
 
     #[error("invalid timer state transition")]
     InvalidTimerTransition,
+
+    #[error("persisted timer data violates invariants")]
+    InvalidTimerData,
 
     #[error("invalid stopwatch state transition")]
     InvalidStopwatchTransition,

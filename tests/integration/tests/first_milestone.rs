@@ -6,8 +6,8 @@ use klok_application::testing::{FakeClock, FakeScheduler, InMemoryOccurrenceRepo
 use klok_application::{FireOccurrence, FireOutcome, ScheduleNextOccurrence};
 use klok_domain::{Alarm, AlarmId, LocalTime, OccurrenceStatus, Recurrence, Weekday};
 
-#[test]
-fn first_milestone_recurring_alarm_fires_same_occurrence_at_most_once() {
+#[tokio::test]
+async fn first_milestone_recurring_alarm_fires_same_occurrence_at_most_once() {
     // Wednesday 2026-12-23 09:00 in America/Sao_Paulo (UTC-03:00).
     let utc_now = Utc.with_ymd_and_hms(2026, 12, 23, 12, 0, 0).unwrap();
     let offset = FixedOffset::west_opt(3 * 3_600).unwrap();
@@ -38,6 +38,7 @@ fn first_milestone_recurring_alarm_fires_same_occurrence_at_most_once() {
 
     let occurrence = schedule_next
         .execute(&alarm)
+        .await
         .unwrap()
         .expect("alarm should have a next occurrence");
 
@@ -63,6 +64,7 @@ fn first_milestone_recurring_alarm_fires_same_occurrence_at_most_once() {
     assert_eq!(
         repository
             .get(occurrence.id())
+            .await
             .unwrap()
             .expect("persisted occurrence")
             .id(),
@@ -72,6 +74,7 @@ fn first_milestone_recurring_alarm_fires_same_occurrence_at_most_once() {
     // Re-running scheduling while the same occurrence is next is idempotent.
     let repeated = schedule_next
         .execute(&alarm)
+        .await
         .unwrap()
         .expect("same occurrence");
     assert_eq!(repeated.id(), occurrence.id());
@@ -80,7 +83,7 @@ fn first_milestone_recurring_alarm_fires_same_occurrence_at_most_once() {
 
     // First firing triggers the occurrence once.
     let fire = FireOccurrence::new(clock, occurrences);
-    let first = fire.execute(occurrence.id()).unwrap();
+    let first = fire.execute(occurrence.id()).await.unwrap();
     let triggered = match first {
         FireOutcome::Triggered(triggered) => triggered,
         FireOutcome::AlreadyHandled(other) => {
@@ -91,7 +94,7 @@ fn first_milestone_recurring_alarm_fires_same_occurrence_at_most_once() {
     assert_eq!(triggered.fired_at(), Some(utc_now));
 
     // A duplicate callback must not fire the same occurrence again.
-    let second = fire.execute(occurrence.id()).unwrap();
+    let second = fire.execute(occurrence.id()).await.unwrap();
     let handled = match second {
         FireOutcome::AlreadyHandled(handled) => handled,
         FireOutcome::Triggered(other) => {
@@ -103,6 +106,7 @@ fn first_milestone_recurring_alarm_fires_same_occurrence_at_most_once() {
 
     let stored = repository
         .get(occurrence.id())
+        .await
         .unwrap()
         .expect("stored occurrence");
     assert_eq!(stored.status(), OccurrenceStatus::Firing);

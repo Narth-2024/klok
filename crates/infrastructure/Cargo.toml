@@ -9,9 +9,19 @@ description = "Concrete infrastructure adapters for Klok"
 publish = false
 
 [dependencies]
+async-trait = { workspace = true }
 chrono = { workspace = true }
+chrono-tz = { workspace = true }
 iana-time-zone = { workspace = true }
 klok-application = { workspace = true }
+klok-domain = { workspace = true }
+serde_json = { workspace = true }
+sqlx = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+tokio = { workspace = true }
 
 [lints]
 workspace = true
