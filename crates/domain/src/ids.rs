@@ -96,6 +96,100 @@ impl fmt::Display for TimerId {
     }
 }
 
+/// Identifier for an indexed media file. Generated as a time-ordered UUID v7.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct MediaId(Uuid);
+
+impl MediaId {
+    pub fn new() -> Self {
+        Self(Uuid::now_v7())
+    }
+
+    pub const fn from_uuid(value: Uuid) -> Self {
+        Self(value)
+    }
+
+    pub const fn as_uuid(self) -> Uuid {
+        self.0
+    }
+}
+
+impl Default for MediaId {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl fmt::Display for MediaId {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(formatter)
+    }
+}
+
+/// Identifier for a local playlist. Generated as a time-ordered UUID v7.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct PlaylistId(Uuid);
+
+impl PlaylistId {
+    pub fn new() -> Self {
+        Self(Uuid::now_v7())
+    }
+
+    pub const fn from_uuid(value: Uuid) -> Self {
+        Self(value)
+    }
+
+    pub const fn as_uuid(self) -> Uuid {
+        self.0
+    }
+}
+
+impl Default for PlaylistId {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl fmt::Display for PlaylistId {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(formatter)
+    }
+}
+
+/// Identifier for one media scan/import job. Generated as UUID v7 so jobs are
+/// time-ordered and progress events can be correlated by the caller.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct ScanJobId(Uuid);
+
+impl ScanJobId {
+    pub fn new() -> Self {
+        Self(Uuid::now_v7())
+    }
+
+    pub const fn from_uuid(value: Uuid) -> Self {
+        Self(value)
+    }
+
+    pub const fn as_uuid(self) -> Uuid {
+        self.0
+    }
+}
+
+impl Default for ScanJobId {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl fmt::Display for ScanJobId {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(formatter)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use chrono::TimeZone;
@@ -133,5 +227,13 @@ mod tests {
     fn timer_id_is_uuid_v7() {
         let timer_id = TimerId::new();
         assert_eq!(timer_id.as_uuid().get_version_num(), 7);
+    }
+
+    #[test]
+    fn media_playlist_and_scan_job_ids_are_uuid_v7() {
+        assert_eq!(MediaId::new().as_uuid().get_version_num(), 7);
+        assert_eq!(PlaylistId::new().as_uuid().get_version_num(), 7);
+        assert_eq!(ScanJobId::new().as_uuid().get_version_num(), 7);
+        assert_ne!(MediaId::new(), MediaId::new());
     }
 }

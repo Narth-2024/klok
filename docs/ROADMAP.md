@@ -36,15 +36,17 @@ Sequência recomendada para uma pessoa desenvolvendo e aprendendo partes do stac
 - [x] Repositories SQLx; foreign keys, transações e índices (via `SqliteDatabase::open` e pragmas por conexão).
 - [x] CRUD de alarmes, dias de repetição e configurações (`SqliteAlarmRepository`, `SqliteSettingsRepository`).
 - [x] Persistir ocorrências e estado de timers quando necessário (`SqliteOccurrenceRepository`, `SqliteTimerRepository`).
-- [x] Testar upgrade de schema e recuperação de banco (migração v1→v2 com dados preservados, rollback transacional, cascata de FK, banco corrompido tipado e reabertura).
+- [x] Testar upgrade de schema e recuperação de banco (migrações pendentes v1→v3 com dados preservados, rollback transacional, cascata de FK, banco corrompido tipado e reabertura).
 
 **Critério de saída:** dados sobrevivem ao encerramento; repositories SQLx cobertos por testes de integração em `tests/integration/tests/phase2_persistence.rs`. O banco ainda não está conectado à UI/Tauri — isso entra junto aos casos de uso e telas nas fases seguintes.
 
 ## Fase 3 — Biblioteca de mídia (3–6 dias)
 
-- [ ] Importação de arquivos/pastas; paths normalizados e permissões.
-- [ ] Metadados e duração; detecção de arquivo ausente e relink.
-- [ ] Busca e playlists; scan incremental com progresso por job.
+- [x] Importação de arquivos/pastas; paths normalizados e permissões (`FileSystemMediaScanner`: caminhos canônicos, leitura somente, erros tipados de permissão/arquivo ausente e política de symlink sem seguir por padrão).
+- [x] Metadados e duração; detecção de arquivo ausente e relink (`lofty` 0.26 para WAV/MP3/FLAC/OGG, fingerprint SHA-256, `ScanMediaLibrary`, `RefreshMediaAvailability` e `RelinkMedia`).
+- [x] Busca e playlists; scan incremental com progresso por job (`SearchMedia`, `PlaylistService`, `SqliteMediaRepository`, `SqlitePlaylistRepository`, `ScanProgress`/`ScanJobId`; arquivos inalterados são pulados por tamanho + mtime).
+
+**Critério de saída:** biblioteca local importa arquivos/pastas sem bloquear a UI (`spawn_blocking`), extrai metadados/duração, faz busca e playlists, marca arquivos ausentes sem apagá-los, permite relink e emite progresso por job. Coberto em `tests/integration/tests/phase3_media_library.rs`; ainda sem IPC/UI (Fase 6) e sem reprodução de áudio (Fase 4).
 
 ## Fase 4 — Audio Engine (4–8 dias)
 
@@ -96,7 +98,7 @@ Sequência recomendada para uma pessoa desenvolvendo e aprendendo partes do stac
 | CW-010 | Adaptadores Windows/Linux | P0 | Pendente |
 | CW-011 | UI relógio e alarmes | P0 | Base de relógio pronta (Fase 0); telas na Fase 6 |
 | CW-012 | Timer e cronômetro | P1 | Domínio pronto (Fase 1); UI na Fase 6 |
-| CW-013 | Biblioteca e playlists | P1 | Pendente |
+| CW-013 | Biblioteca e playlists | P1 | Concluído (Fase 3; sem IPC/UI e áudio ainda) |
 | CW-014 | Tray/autostart/notificações | P1 | Pendente |
 | CW-015 | Exportação/importação | P1 | Pendente |
 | CW-016 | Instaladores e release | P0 | Pendente |

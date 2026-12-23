@@ -1,4 +1,4 @@
-use klok_domain::{DomainError, OccurrenceId};
+use klok_domain::{DomainError, MediaId, OccurrenceId, PlaylistId};
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -20,4 +20,25 @@ pub enum AppError {
 
     #[error("storage error: {0}")]
     Storage(String),
+
+    #[error("media not found: {0}")]
+    MediaNotFound(MediaId),
+
+    #[error("playlist not found: {0}")]
+    PlaylistNotFound(PlaylistId),
+
+    #[error("media is already indexed at path: {0}")]
+    MediaAlreadyExists(String),
+
+    #[error("scan root not found: {0}")]
+    PathNotFound(String),
+
+    #[error("permission denied while accessing: {0}")]
+    PermissionDenied(String),
+
+    #[error("unsupported media format: {0}")]
+    UnsupportedMediaFormat(String),
+
+    #[error("failed to read media metadata: {0}")]
+    MediaProbe(String),
 }

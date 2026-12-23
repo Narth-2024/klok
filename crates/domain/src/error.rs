@@ -41,4 +41,19 @@ pub enum DomainError {
 
     #[error("invalid stopwatch state transition")]
     InvalidStopwatchTransition,
+
+    #[error("persisted media data violates invariants")]
+    InvalidMediaData,
+
+    #[error("playlist name must not be empty")]
+    EmptyPlaylistName,
+
+    #[error("persisted playlist data violates invariants")]
+    InvalidPlaylistData,
+
+    #[error("media item is already in the playlist")]
+    DuplicatePlaylistItem,
+
+    #[error("playlist reorder must contain the current items exactly once")]
+    InvalidPlaylistOrder,
 }

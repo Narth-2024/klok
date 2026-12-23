@@ -8,8 +8,12 @@
 pub mod alarm;
 pub mod app_error;
 pub mod clock;
+pub mod media;
+pub mod playlist;
 pub mod ports;
 pub mod testing;
 
 pub use alarm::{FireOccurrence, FireOutcome, ScheduleNextOccurrence};
 pub use app_error::AppError;
+pub use media::{RefreshMediaAvailability, RelinkMedia, ScanMediaLibrary, SearchMedia};
+pub use playlist::PlaylistService;

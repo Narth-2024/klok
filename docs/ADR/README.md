@@ -15,6 +15,7 @@
 | [ADR-011](011-pnpm-toolchain.md) | pnpm fixado e estratégia de toolchain | Aceita |
 | [ADR-012](012-modelo-processo-ring.md) | Modelo de processo e modo headless `--ring` | Proposta (validar na Fase 5) |
 | [ADR-013](013-portas-assincronas-persistencia.md) | Portas de persistência assíncronas com SQLx/Tokio | Aceita |
+| [ADR-014](014-indexacao-midia-local.md) | Indexação de mídia local com lofty e trabalho fora da UI | Aceita (Fase 3) |
 
 ## Convenção
 

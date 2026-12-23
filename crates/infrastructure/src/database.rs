@@ -82,6 +82,20 @@ impl SqliteDatabase {
             return Err(AppError::Migration(error.to_string()));
         }
 
+        // Touch schema metadata after migrations so SQLite/SQLx refresh cached
+        // statement column metadata on the pooled connection. Without this the
+        // first `SELECT *` on a table altered by a migration can be prepared
+        // with stale column metadata by SQLx's SQLite driver.
+        if let Err(error) = sqlx::query_scalar::<_, i64>("PRAGMA schema_version")
+            .fetch_one(&pool)
+            .await
+        {
+            pool.close().await;
+            return Err(AppError::Database(format!(
+                "failed to refresh schema after migrations: {error}"
+            )));
+        }
+
         Ok(Self { pool })
     }
 

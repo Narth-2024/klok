@@ -11,20 +11,21 @@ React + TypeScript (apps/desktop/src)
 Tauri Shell (apps/desktop/src-tauri — klok-tauri)
         │
         ├── Application (klok-application)
-        │     ├── Use cases (GetClockSnapshot, ...)
-        │     └── Ports (Clock, Scheduler, Repositories, Audio)
+        │     ├── Use cases (GetClockSnapshot, ScanMediaLibrary, PlaylistService, ...)
+        │     └── Ports (Clock, Scheduler, Repositories, MediaScanner, Audio)
         │
         ├── Domain (klok-domain)
         │     ├── Alarm, Recurrence, LocalTime, Weekday
         │     ├── AlarmOccurrence / regras de recorrência (Fase 1)
         │     ├── Timer / Stopwatch (Fase 1)
+        │     ├── MediaFile / MediaMetadata / Playlist (Fase 3)
         │     └── Domain errors / events
         │
         ├── Infrastructure (klok-infrastructure)
         │     ├── SystemClock (implementado)
         │     ├── SQLite / SQLx (Fase 2)
-        │     ├── Audio Rodio/CPAL/Symphonia (Fase 4)
-        │     └── Media metadata (Fase 3)
+        │     ├── Media scanner / lofty (Fase 3)
+        │     └── Audio Rodio/CPAL/Symphonia (Fase 4)
         │
         └── Platform (klok-platform)
               ├── Windows scheduler / startup / tray (Fase 5)
@@ -36,9 +37,9 @@ Tauri Shell (apps/desktop/src-tauri — klok-tauri)
 
 | Crate | Responsabilidade | Estado atual |
 |---|---|---|
-| `klok-domain` | Entidades, value objects, regras puras, erros de domínio | `Alarm`, `AlarmSchedule`, `AlarmOccurrence`, `Timer`, `Stopwatch`, recorrência/DST, IDs determinísticos e relógio monotônico |
-| `klok-application` | Casos de uso e portas/interfaces | Portas `Clock`, `SchedulerPort` e repositories assíncronos (`AlarmRepository`, `OccurrenceRepository`, `SettingsRepository`, `TimerRepository`); casos de uso de relógio, agendamento e disparo idempotente; `FakeClock`/fakes de teste |
-| `klok-infrastructure` | Implementações concretas de portas | `SystemClock`; `SqliteDatabase` (migrations embutidas, integridade, FK/WAL); repositories SQLx de alarmes, ocorrências, configurações e timers |
+| `klok-domain` | Entidades, value objects, regras puras, erros de domínio | `Alarm`, `AlarmSchedule`, `AlarmOccurrence`, `Timer`, `Stopwatch`, `MediaFile`, `MediaMetadata`, `MediaAvailability`, `Playlist`, recorrência/DST, IDs determinísticos/UUID v7 e relógio monotônico |
+| `klok-application` | Casos de uso e portas/interfaces | Portas `Clock`, `SchedulerPort`, `MediaScanner` e repositories assíncronos (`AlarmRepository`, `OccurrenceRepository`, `SettingsRepository`, `TimerRepository`, `MediaRepository`, `PlaylistRepository`); casos de uso de relógio, agendamento, disparo idempotente, scan incremental, busca, disponibilidade, relink e playlists; `FakeClock`/fakes de teste |
+| `klok-infrastructure` | Implementações concretas de portas | `SystemClock`; `SqliteDatabase` (migrations embutidas, integridade, FK/WAL); repositories SQLx de alarmes, ocorrências, configurações, timers, mídia e playlists; `FileSystemMediaScanner` (lofty + SHA-256 em `spawn_blocking`) |
 | `klok-platform` | Traits e adaptadores específicos de SO | Detecção básica de SO/arquitetura; adaptadores nativos na Fase 5 |
 | `klok-tauri` | Composição, comandos, eventos, DTOs IPC | Comando `clock_get_current`, `AppState`, janela e capabilities |
 
@@ -99,7 +100,8 @@ Categorias: `validation`, `not_found`, `permission_denied`, `unsupported`, `io`,
 
 - Unitários Rust: regras de domínio, tempo, DST, recorrência, transições de estado.
 - Integração de caso de uso: `crates/*/tests` com relógio/agendador falsos.
-- Integração de persistência: `tests/integration/tests/phase2_persistence.rs` (CRUD transacional, FK/cascata, ocorrências, settings, timers, upgrade v1→v2, banco corrompido).
+- Integração de persistência: `tests/integration/tests/phase2_persistence.rs` (CRUD transacional, FK/cascata, ocorrências, settings, timers, upgrade de schema, banco corrompido).
+- Integração de biblioteca de mídia: `tests/integration/tests/phase3_media_library.rs` (scanner real com WAVs gerados, metadados/duração, progresso por job, scan incremental, symlinks, permissões, relink, busca, playlists e upgrade v2→v3).
 - Frontend: Vitest + Testing Library.
 - E2E: Playwright / `tauri-driver` a partir da Fase 6/7.
 - Plataforma: matriz manual documentada (boot, resume, tray, áudio, permissões).
@@ -113,9 +115,18 @@ Categorias: `validation`, `not_found`, `permission_denied`, `unsupported`, `io`,
 - Portas de persistência são assíncronas (`async-trait` + SQLx/Tokio) — ver ADR-013; relógio e scheduler continuam síncronos por enquanto.
 - `SqliteTimerRepository` persiste `TimerSnapshot` com tempo restante e metadados UTC, separando o relógio monotônico em memória da durabilidade.
 
-## Próximos passos técnicos (Fase 3)
+## Biblioteca de mídia (Fase 3)
 
-1. Implementar importação/scanner de arquivos de mídia locais com paths normalizados e verificação de permissões.
-2. Extrair metadados e duração; persistir em `media_files` via repository SQLx.
-3. Implementar busca, playlists e detecção de arquivo ausente/relink.
-4. Expor progresso de scan incremental por job e proteger operações longas fora da thread da UI.
+- `klok-domain`: `MediaId`, `PlaylistId`, `ScanJobId` (UUID v7); `MediaFile`/`MediaAvailability`/`MediaMetadata`; `Playlist` com itens ordenados e sem duplicatas.
+- Portas em `klok-application`: `MediaScanner` (`discover`, `probe`, `check_availability`), `MediaRepository` (CRUD, busca, remoção apenas de referência) e `PlaylistRepository` (save transacional dos itens).
+- Casos de uso: `ScanMediaLibrary` (importação/scan incremental com `ScanProgress` por `ScanJobId`, callback de progresso, detecção de ausentes sem remover referências), `SearchMedia`, `RefreshMediaAvailability`, `RelinkMedia` e `PlaylistService`.
+- `FileSystemMediaScanner` em `klok-infrastructure`: formatos WAV/MP3/FLAC/OGG, `lofty` para metadados/duração, SHA-256 em streaming, caminhos canônicos, erros tipados de permissão/ausência, symlinks não seguidos por padrão (com proteção contra loops quando habilitados) e trabalho bloqueante em `tokio::task::spawn_blocking` — ver ADR-014.
+- `SqliteMediaRepository` e `SqlitePlaylistRepository` persistem em `media_files`/`playlists`/`playlist_items`; operações nunca apagam, movem ou renomeiam arquivos originais.
+- Ainda não há IPC/Tauri nem UI para a biblioteca (Fase 6) nem reprodução de áudio (Fase 4).
+
+## Próximos passos técnicos (Fase 4)
+
+1. Prototipar Rodio/CPAL/Symphonia em Linux e Windows e confirmar formatos suportados.
+2. Implementar sessão de reprodução, stop, volume e fade-in, separando preview de alarme.
+3. Tratar dispositivo indisponível, decoder inválido e arquivo removido com fallback.
+4. Definir política de alarmes simultâneos e integrar a biblioteca ao som do alarme.

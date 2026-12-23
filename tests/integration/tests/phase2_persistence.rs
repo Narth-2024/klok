@@ -454,7 +454,7 @@ async fn schema_upgrade_from_v1_preserves_data_and_applies_indexes() {
             .fetch_one(database.pool())
             .await
             .unwrap();
-    assert_eq!(applied, 2);
+    assert_eq!(applied, 3);
     database.close().await;
 
     // Reopening a migrated database is idempotent and keeps the data.

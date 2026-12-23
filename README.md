@@ -2,7 +2,7 @@
 
 Aplicativo desktop **local-first** de relógio, alarmes, temporizadores, cronômetro e biblioteca de áudio local.
 
-> **Status:** Fases 0, 1 e 2 concluídas em Linux (base do sistema, núcleo de domínio e persistência SQLite/SQLx). A compilação em Windows e a execução do CI serão confirmadas no GitHub Actions. A interface de alarmes, timer, cronômetro e biblioteca ainda são placeholders — a base atual entrega o workspace, a arquitetura hexagonal, o relógio via IPC, o núcleo testado de alarmes/timer/cronômetro, migrations e repositories SQLite locais e o pipeline de qualidade.
+> **Status:** Fases 0, 1, 2 e 3 concluídas em Linux (base do sistema, núcleo de domínio, persistência SQLite/SQLx e biblioteca de mídia local). A compilação em Windows e a execução do CI serão confirmadas no GitHub Actions. A interface de alarmes, timer, cronômetro e biblioteca ainda são placeholders — a base atual entrega o workspace, a arquitetura hexagonal, o relógio via IPC, o núcleo testado de alarmes/timer/cronômetro, migrations e repositories SQLite locais, scanner de mídia com metadados/duração, busca, playlists, relink e o pipeline de qualidade.
 
 ## Decisões principais
 
@@ -12,7 +12,8 @@ Aplicativo desktop **local-first** de relógio, alarmes, temporizadores, cronôm
 | Desktop | Tauri 2 |
 | Interface | React + TypeScript + Vite |
 | Gerenciador de pacotes | pnpm 12.20.0 |
-| Persistência | SQLite + SQLx (Fase 2) |
+| Persistência | SQLite + SQLx (Fases 2–3) |
+| Biblioteca de mídia | Scanner local com `lofty`, fingerprints SHA-256 e playlists (Fase 3) |
 | Áudio | Arquivos locais: Rodio/CPAL/Symphonia (Fase 4) |
 | Plataformas iniciais | Windows 11 x64 + Linux x86_64 (Arch/Manjaro e Ubuntu 24.04+) |
 | Mobile futuro | Android (Fase 8); iOS fora do escopo |
@@ -46,7 +47,7 @@ klok/
 │   ├── PLATFORM_BEHAVIOR.md
 │   ├── ROADMAP.md
 │   └── ADR/
-├── migrations/                   # Migrations SQLite (Fase 2)
+├── migrations/                   # Migrations SQLite versionadas
 ├── tests/                        # Integração e fixtures (fases seguintes)
 ├── .github/workflows/ci.yml
 ├── Cargo.toml
