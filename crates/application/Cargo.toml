@@ -11,6 +11,7 @@ publish = false
 [dependencies]
 chrono = { workspace = true }
 klok-domain = { workspace = true }
+thiserror = { workspace = true }
 
 [lints]
 workspace = true

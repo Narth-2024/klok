@@ -2,7 +2,7 @@
 
 Aplicativo desktop **local-first** de relógio, alarmes, temporizadores, cronômetro e biblioteca de áudio local.
 
-> **Status:** Fase 0 concluída em Linux (base do sistema). A compilação em Windows e a primeira execução do CI serão confirmadas no primeiro push ao GitHub. A interface de alarmes, timer, cronômetro e biblioteca ainda são placeholders — a base atual entrega o workspace, a arquitetura hexagonal, o relógio via IPC e o pipeline de qualidade.
+> **Status:** Fases 0 e 1 concluídas em Linux (base do sistema + núcleo de domínio). A compilação em Windows e a primeira execução do CI serão confirmadas no primeiro push ao GitHub. A interface de alarmes, timer, cronômetro e biblioteca ainda são placeholders — a base atual entrega o workspace, a arquitetura hexagonal, o relógio via IPC, o núcleo testado de alarmes/timer/cronômetro e o pipeline de qualidade.
 
 ## Decisões principais
 

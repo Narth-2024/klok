@@ -64,6 +64,15 @@ impl LocalTime {
     pub const fn seconds_since_midnight(self) -> u32 {
         self.hour as u32 * 3_600 + self.minute as u32 * 60 + self.second as u32
     }
+
+    pub fn to_naive_time(self) -> chrono::NaiveTime {
+        chrono::NaiveTime::from_hms_opt(
+            u32::from(self.hour),
+            u32::from(self.minute),
+            u32::from(self.second),
+        )
+        .expect("LocalTime invariants guarantee a valid NaiveTime")
+    }
 }
 
 impl fmt::Display for LocalTime {

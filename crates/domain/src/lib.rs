@@ -6,13 +6,25 @@
 #![forbid(unsafe_code)]
 
 pub mod alarm;
+pub mod clock;
+pub mod duration;
 pub mod error;
 pub mod ids;
+pub mod occurrence;
+pub mod schedule;
+pub mod stopwatch;
 pub mod time;
+pub mod timer;
 pub mod weekday;
 
 pub use alarm::{Alarm, Recurrence};
+pub use clock::{MonotonicClock, MonotonicInstant};
+pub use duration::DurationMs;
 pub use error::DomainError;
-pub use ids::AlarmId;
+pub use ids::{AlarmId, OccurrenceId, TimerId};
+pub use occurrence::{AlarmOccurrence, OccurrenceStatus};
+pub use schedule::AlarmSchedule;
+pub use stopwatch::{Stopwatch, StopwatchState};
 pub use time::LocalTime;
+pub use timer::{Timer, TimerState};
 pub use weekday::Weekday;

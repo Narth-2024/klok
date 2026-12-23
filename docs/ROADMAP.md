@@ -17,14 +17,16 @@ Sequência recomendada para uma pessoa desenvolvendo e aprendendo partes do stac
 
 ## Fase 1 — Núcleo de domínio (5–10 dias)
 
-- [ ] Criar entidades `AlarmSchedule`, `AlarmOccurrence`, `Timer` e `Stopwatch` (`Alarm` inicial já existe).
-- [~] Tipos seguros: `LocalTime`, `Weekday`, `AlarmId` prontos; `Duration` pendente.
-- [ ] Cálculo de próxima ocorrência para alarme único e semanal.
-- [ ] Política de timezone e DST (ADR-009) com testes de borda (horário inexistente/ambíguo).
-- [ ] Transições de estado: enabled, scheduled, firing, dismissed, snoozed, missed.
-- [ ] Idempotência por `occurrence_id` determinístico.
-- [ ] Timer/stopwatch com abstração de relógio injetável.
-- [ ] `FakeClock`, `SchedulerPort` + fake scheduler e teste do primeiro marco.
+- [x] Criar entidades `AlarmSchedule`, `AlarmOccurrence`, `Timer` e `Stopwatch` (`Alarm` inicial já existe).
+- [x] Tipos seguros: `LocalTime`, `Weekday`, `AlarmId`, `OccurrenceId`, `TimerId`, `DurationMs` e `MonotonicInstant`.
+- [x] Cálculo de próxima ocorrência para alarme único e semanal.
+- [x] Política de timezone e DST (ADR-009) com testes de borda (horário inexistente/ambíguo).
+- [x] Transições de estado: enabled, scheduled, firing, dismissed, snoozed, missed e cancelled.
+- [x] Idempotência por `occurrence_id` determinístico.
+- [x] Timer/stopwatch com abstração de relógio injetável.
+- [x] `FakeClock`, `SchedulerPort` + fake scheduler e teste do primeiro marco.
+
+**Critério de saída:** regras de domínio cobertas por testes unitários e de integração sem interface, banco ou Tauri. `cargo test --workspace` inclui 37 testes de domínio, 2 de plataforma, 1 de aplicação e o teste de integração do primeiro marco (`tests/integration/tests/first_milestone.rs`).
 
 **Primeiro marco verificável:** um teste automatizado cria um alarme recorrente, calcula corretamente a próxima ocorrência com relógio simulado e demonstra que a mesma ocorrência não pode ser disparada duas vezes.
 
@@ -81,17 +83,17 @@ Sequência recomendada para uma pessoa desenvolvendo e aprendendo partes do stac
 | ID | Item | Prioridade | Status |
 |---|---|---|---|
 | CW-001 | Workspace Rust e build desktop mínimo | P0 | Concluído (Fase 0) |
-| CW-002 | Entidades e regras de alarme | P0 | Em andamento (tipos e `Alarm` iniciais) |
-| CW-003 | Cálculo de recorrência/timezone/DST | P0 | Pendente |
+| CW-002 | Entidades e regras de alarme | P0 | Concluído (Fase 1) |
+| CW-003 | Cálculo de recorrência/timezone/DST | P0 | Concluído (Fase 1) |
 | CW-004 | SQLite + migrations + repositories | P0 | Pendente |
 | CW-005 | CRUD de alarmes persistido | P0 | Pendente |
 | CW-006 | Scheduler port + fallback ativo | P0 | Pendente |
 | CW-007 | Áudio local e parar reprodução | P0 | Pendente |
 | CW-008 | Vincular áudio ao alarme | P0 | Pendente |
-| CW-009 | Snooze/dismiss/idempotência | P0 | Pendente |
+| CW-009 | Snooze/dismiss/idempotência | P0 | Domínio e caso de uso prontos (Fase 1); integração na Fase 4/5 |
 | CW-010 | Adaptadores Windows/Linux | P0 | Pendente |
-| CW-011 | UI relógio e alarmes | P0 | Base de relógio pronta (Fase 0) |
-| CW-012 | Timer e cronômetro | P1 | Pendente |
+| CW-011 | UI relógio e alarmes | P0 | Base de relógio pronta (Fase 0); telas na Fase 6 |
+| CW-012 | Timer e cronômetro | P1 | Domínio pronto (Fase 1); UI na Fase 6 |
 | CW-013 | Biblioteca e playlists | P1 | Pendente |
 | CW-014 | Tray/autostart/notificações | P1 | Pendente |
 | CW-015 | Exportação/importação | P1 | Pendente |

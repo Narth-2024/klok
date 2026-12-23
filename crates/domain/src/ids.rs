@@ -1,10 +1,11 @@
 use std::fmt;
 
+use chrono::{DateTime, SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 /// Identifier for an alarm. Generated as a time-ordered UUID v7.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct AlarmId(Uuid);
 
@@ -34,8 +35,71 @@ impl fmt::Display for AlarmId {
     }
 }
 
+/// Deterministic identifier for a concrete alarm occurrence.
+///
+/// Generated from `alarm_id` and the scheduled UTC instant so the same
+/// occurrence always receives the same ID across callbacks and restarts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct OccurrenceId(Uuid);
+
+impl OccurrenceId {
+    pub fn deterministic(alarm_id: AlarmId, scheduled_at_utc: DateTime<Utc>) -> Self {
+        let timestamp = scheduled_at_utc.to_rfc3339_opts(SecondsFormat::Secs, true);
+        let name = format!("klok:occurrence:{alarm_id}:{timestamp}");
+        Self(Uuid::new_v5(&Uuid::NAMESPACE_URL, name.as_bytes()))
+    }
+
+    pub const fn from_uuid(value: Uuid) -> Self {
+        Self(value)
+    }
+
+    pub const fn as_uuid(self) -> Uuid {
+        self.0
+    }
+}
+
+impl fmt::Display for OccurrenceId {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(formatter)
+    }
+}
+
+/// Identifier for a timer session. Generated as a time-ordered UUID v7.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct TimerId(Uuid);
+
+impl TimerId {
+    pub fn new() -> Self {
+        Self(Uuid::now_v7())
+    }
+
+    pub const fn from_uuid(value: Uuid) -> Self {
+        Self(value)
+    }
+
+    pub const fn as_uuid(self) -> Uuid {
+        self.0
+    }
+}
+
+impl Default for TimerId {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl fmt::Display for TimerId {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(formatter)
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use chrono::TimeZone;
+
     use super::*;
 
     #[test]
@@ -46,5 +110,28 @@ mod tests {
         assert_ne!(first, second);
         assert_eq!(first.as_uuid().get_version_num(), 7);
         assert_eq!(second.as_uuid().get_version_num(), 7);
+    }
+
+    #[test]
+    fn occurrence_id_is_deterministic_and_depends_on_alarm_and_instant() {
+        let alarm_id = AlarmId::new();
+        let scheduled = Utc.with_ymd_and_hms(2026, 12, 25, 10, 30, 0).unwrap();
+        let other_instant = Utc.with_ymd_and_hms(2026, 12, 25, 10, 30, 1).unwrap();
+
+        let first = OccurrenceId::deterministic(alarm_id, scheduled);
+        let repeated = OccurrenceId::deterministic(alarm_id, scheduled);
+        let other_time = OccurrenceId::deterministic(alarm_id, other_instant);
+        let other_alarm = OccurrenceId::deterministic(AlarmId::new(), scheduled);
+
+        assert_eq!(first, repeated);
+        assert_ne!(first, other_time);
+        assert_ne!(first, other_alarm);
+        assert_eq!(first.as_uuid().get_version_num(), 5);
+    }
+
+    #[test]
+    fn timer_id_is_uuid_v7() {
+        let timer_id = TimerId::new();
+        assert_eq!(timer_id.as_uuid().get_version_num(), 7);
     }
 }

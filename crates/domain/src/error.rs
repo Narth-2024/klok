@@ -17,4 +17,22 @@ pub enum DomainError {
 
     #[error("volume must be between 0.0 and 1.0")]
     InvalidVolume,
+
+    #[error("local time does not resolve to a valid instant in this timezone")]
+    UnresolvableLocalTime,
+
+    #[error("invalid occurrence state transition")]
+    InvalidOccurrenceTransition,
+
+    #[error("snooze time must be after the current instant")]
+    InvalidSnooze,
+
+    #[error("timer duration must be greater than zero")]
+    InvalidDuration,
+
+    #[error("invalid timer state transition")]
+    InvalidTimerTransition,
+
+    #[error("invalid stopwatch state transition")]
+    InvalidStopwatchTransition,
 }

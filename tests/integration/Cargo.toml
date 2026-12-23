@@ -1,0 +1,16 @@
+[package]
+name = "klok-integration-tests"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish = false
+
+[dev-dependencies]
+chrono = { workspace = true }
+klok-application = { workspace = true }
+klok-domain = { workspace = true }
+
+[lints]
+workspace = true

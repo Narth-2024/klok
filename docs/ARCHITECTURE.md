@@ -34,10 +34,10 @@ Tauri Shell (apps/desktop/src-tauri — klok-tauri)
 
 ## Crates
 
-| Crate | Responsabilidade | Estado na Fase 0 |
+| Crate | Responsabilidade | Estado atual |
 |---|---|---|
-| `klok-domain` | Entidades, value objects, regras puras, erros de domínio | `AlarmId`, `Weekday`, `LocalTime`, `Recurrence`, `Alarm` inicial e validado |
-| `klok-application` | Casos de uso e portas/interfaces | Porta `Clock` e caso de uso `GetClockSnapshot` |
+| `klok-domain` | Entidades, value objects, regras puras, erros de domínio | `Alarm`, `AlarmSchedule`, `AlarmOccurrence`, `Timer`, `Stopwatch`, recorrência/DST, IDs determinísticos e relógio monotônico |
+| `klok-application` | Casos de uso e portas/interfaces | Portas `Clock`, `OccurrenceRepository` e `SchedulerPort`; casos de uso de relógio, agendamento e disparo idempotente; `FakeClock`/fakes de teste |
 | `klok-infrastructure` | Implementações concretas de portas | `SystemClock` (relógio do SO + timezone IANA) |
 | `klok-platform` | Traits e adaptadores específicos de SO | Detecção básica de SO/arquitetura; adaptadores nativos na Fase 5 |
 | `klok-tauri` | Composição, comandos, eventos, DTOs IPC | Comando `clock_get_current`, `AppState`, janela e capabilities |
@@ -103,9 +103,9 @@ Categorias: `validation`, `not_found`, `permission_denied`, `unsupported`, `io`,
 - E2E: Playwright / `tauri-driver` a partir da Fase 6/7.
 - Plataforma: matriz manual documentada (boot, resume, tray, áudio, permissões).
 
-## Próximos passos técnicos (Fase 1)
+## Próximos passos técnicos (Fase 2)
 
-1. `AlarmOccurrence`, `AlarmSchedule` e cálculo de próxima ocorrência com `chrono`/`chrono-tz`.
-2. Política DST (ADR-009) coberta por testes de borda e propriedades onde útil.
-3. `FakeClock` e `SchedulerPort` + fake scheduler para testes determinísticos.
-4. Teste do primeiro marco: criar alarme recorrente, calcular próxima ocorrência com relógio simulado e provar que a mesma ocorrência não dispara duas vezes.
+1. Definir schema SQLite e migrations versionadas (esboço em `DATABASE.md`).
+2. Implementar repositories SQLx para alarmes, dias de repetição, ocorrências e configurações.
+3. Ativar foreign keys, transações e índices; testar upgrade de schema e recuperação de banco.
+4. Integrar os repositories concretos às portas já definidas na aplicação.

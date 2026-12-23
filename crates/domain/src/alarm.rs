@@ -4,7 +4,7 @@ use chrono::{DateTime, NaiveDate, Utc};
 use chrono_tz::Tz;
 use serde::{Deserialize, Serialize};
 
-use crate::{AlarmId, DomainError, LocalTime, Weekday};
+use crate::{AlarmId, AlarmOccurrence, AlarmSchedule, DomainError, LocalTime, Weekday};
 
 pub const DEFAULT_VOLUME: f32 = 0.75;
 pub const DEFAULT_SNOOZE_MINUTES: u32 = 9;
@@ -130,6 +130,27 @@ impl Alarm {
 
     pub const fn updated_at(&self) -> DateTime<Utc> {
         self.updated_at
+    }
+
+    pub fn schedule(&self) -> Result<AlarmSchedule, DomainError> {
+        AlarmSchedule::from_alarm(self)
+    }
+
+    /// First occurrence strictly after `after_utc`, or `None` when disabled or
+    /// when a single occurrence has already passed.
+    pub fn next_occurrence_after(
+        &self,
+        after_utc: DateTime<Utc>,
+    ) -> Result<Option<AlarmOccurrence>, DomainError> {
+        self.schedule()?.next_occurrence_after(after_utc)
+    }
+
+    pub fn next_occurrences_after(
+        &self,
+        after_utc: DateTime<Utc>,
+        limit: usize,
+    ) -> Result<Vec<AlarmOccurrence>, DomainError> {
+        self.schedule()?.next_occurrences_after(after_utc, limit)
     }
 
     pub fn set_title(&mut self, title: impl Into<String>, now: DateTime<Utc>) {
