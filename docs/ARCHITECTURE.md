@@ -40,8 +40,8 @@ Tauri Shell (apps/desktop/src-tauri — klok-tauri)
 | `klok-domain` | Entidades, value objects, regras puras, erros de domínio | `Alarm`, `AlarmSchedule`, `AlarmOccurrence`, `Timer`, `Stopwatch`, `MediaFile`, `MediaMetadata`, `MediaAvailability`, `Playlist`, `AlarmAudioQueue`/`AlarmQueueDecision`, validação de volume, recorrência/DST, IDs determinísticos/UUID v7 e relógio monotônico |
 | `klok-application` | Casos de uso e portas/interfaces | Portas `Clock`, `SchedulerPort`, `MediaScanner`, `AudioOutput`/`AudioPlaybackHandle` e repositories assíncronos (`AlarmRepository`, `OccurrenceRepository`, `SettingsRepository`, `TimerRepository`, `MediaRepository`, `PlaylistRepository`); casos de uso de relógio, agendamento, disparo idempotente, scan incremental, busca, disponibilidade, relink, playlists, `AudioEngine`, `AlarmAudioService` e `PreviewMedia`; `FakeClock`/fakes de teste incluindo `FakeAudioOutput` |
 | `klok-infrastructure` | Implementações concretas de portas | `SystemClock`; `SqliteDatabase` (migrations embutidas, integridade, FK/WAL); repositories SQLx de alarmes, ocorrências, configurações, timers, mídia e playlists; `FileSystemMediaScanner` (lofty + SHA-256 em `spawn_blocking`); `RodioAudioOutput` (Rodio/CPAL/Symphonia, fallback embutido e `probe_audio_file`) |
-| `klok-platform` | Traits e adaptadores específicos de SO | Detecção básica de SO/arquitetura; adaptadores nativos na Fase 5 |
-| `klok-tauri` | Composição, comandos, eventos, DTOs IPC | Comando `clock_get_current`, `AppState`, janela e capabilities |
+| `klok-platform` | Traits e adaptadores específicos de SO | Detecção de SO/arquitetura, `ProcessScheduler` (fallback com worker), `SystemdUserScheduler` (Linux), `WindowsTaskScheduler`, autostart XDG/HKCU Run, notificações `notify-send`, parsing de `--ring` e relatório de capacidades/wake |
+| `klok-tauri` | Composição, comandos, eventos, DTOs IPC | `AppState` com DB/repos/áudio/scheduler, runtime de reconciliação e disparo, single-instance, `--ring`, bandeja, autostart e relatório de plataforma; comandos IPC completos na Fase 6 |
 
 Divisões futuras (`klok-alarm`, `klok-timer`, `klok-audio`, `klok-media`, `klok-storage`) só serão feitas quando houver necessidade real; ver ADR-008.
 
@@ -113,7 +113,7 @@ Categorias: `validation`, `not_found`, `permission_denied`, `unsupported`, `io`,
 - Erros de integridade retornam `AppError::DatabaseCorrupted`; falhas de migration retornam `AppError::Migration`; demais falhas retornam `AppError::Database`.
 - `SqliteAlarmRepository` salva alarme + `alarm_days` na mesma transação e usa `ON DELETE CASCADE` para dias/ocorrências.
 - `SqliteOccurrenceRepository` usa o `occurrence_id` determinístico como chave e respeita `UNIQUE(alarm_id, scheduled_at_utc)`.
-- Portas de persistência são assíncronas (`async-trait` + SQLx/Tokio) — ver ADR-013; relógio e scheduler continuam síncronos por enquanto.
+- Portas de persistência são assíncronas (`async-trait` + SQLx/Tokio) — ver ADR-013; relógio e scheduler continuam síncronos. `OccurrenceRepository::list_active` alimenta o ticker de disparo sem varrer o histórico inteiro.
 - `SqliteTimerRepository` persiste `TimerSnapshot` com tempo restante e metadados UTC, separando o relógio monotônico em memória da durabilidade.
 
 ## Biblioteca de mídia (Fase 3)
@@ -139,9 +139,16 @@ Categorias: `validation`, `not_found`, `permission_denied`, `unsupported`, `io`,
 - O som de fallback é um WAV livre de direitos gerado proceduralmente e embutido no binário em `crates/infrastructure/assets/fallback-alarm.wav`. A política completa de alarmes simultâneos/fallback está em [ADR-015](ADR/ADR-015-politica-audio-alarmes.md).
 - Ainda não há IPC/Tauri nem UI para controlar o áudio (Fase 6), seleção persistente de dispositivo de saída ou integração com o scheduler (Fase 5). A saída usa o dispositivo padrão do sistema; a lista de dispositivos já é exposta pela porta.
 
-## Próximos passos técnicos (Fase 5)
+## Scheduler desktop (Fase 5)
 
-1. Implementar o scheduler desktop com contrato de registro/cancelamento/reconciliação e fallback de processo.
-2. Criar adaptadores Windows e Linux (autostart/tray/systemd quando disponível), incluindo o protótipo de wake e a validação do ADR-012.
-3. Integrar o disparo de ocorrências ao `AlarmAudioService` e o headless `--ring`.
-4. Reconciliar ocorrências e sessões após boot/login/resume/mudança de hora/timezone.
+- `SchedulerPort` ganhou `list_registered`, `backend` e `capabilities`; `ReconcileAlarms` persiste ocorrências antes de registrar, cancela obsoletas/órfãs, reagenda a próxima ocorrência e retorna vencidas/firing para disparo. É idempotente e tolerante a falhas parciais do scheduler (coletadas em `failures`).
+- `ProcessScheduler` (fallback) mantém timers em memória e opcionalmente um worker Tokio; `SystemdUserScheduler` renderiza/gerencia units `systemd --user`; `WindowsTaskScheduler` renderiza XML e usa `schtasks`. A seleção ocorre em `klok_platform::create_scheduler`, com fallback quando o backend nativo não responde.
+- `RingOccurrence` valida ocorrência/alarme/horário, persiste `firing` antes do áudio, inicia `AlarmAudioService` e é idempotente. ``klok --ring <id>` e o callback single-instance usam o mesmo caso de uso; o shell Tauri mantém reconciliação inicial, ticker de 500 ms e detecção de salto de relógio/timezone para reconciliar.
+- Autostart, bandeja Tauri, notificações best-effort e relatório de capacidades/wake foram implementados; a validação física está em `docs/POWER_LIFECYCLE_MATRIX.md`.
+
+## Próximos passos técnicos (Fase 6)
+
+1. Expor comandos IPC tipados para alarmes, timer, cronômetro, biblioteca, áudio, playlists, settings, exportação/importação e status de plataforma.
+2. Construir a interface completa (relógio/dashboard, alarmes, tela de alarme ativo, timer, cronômetro, biblioteca/pré-escuta, settings) com tokens, acessibilidade e estados vazios/loading/erro.
+3. Integrar mutações de alarmes à reconciliação e o controle de áudio/persistência à UI.
+4. Adicionar testes de componente e preparar E2E/instaladores na Fase 7.

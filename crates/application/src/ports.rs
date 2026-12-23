@@ -29,6 +29,10 @@ pub trait Clock: Send + Sync {
 
 /// Port for registering and cancelling future occurrences in an external
 /// scheduler (operating-system scheduler or in-process fallback).
+///
+/// The port only stores schedules; it never mutates occurrence state. Callers
+/// must persist occurrences before calling [`Self::schedule`] so a crash can
+/// always be recovered by reconciliation.
 pub trait SchedulerPort: Send + Sync {
     /// Register an occurrence. Implementations must be idempotent by
     /// `occurrence.id()`.
@@ -36,6 +40,30 @@ pub trait SchedulerPort: Send + Sync {
 
     /// Cancel a previously registered occurrence; absent entries are ignored.
     fn cancel(&self, occurrence_id: OccurrenceId) -> Result<(), AppError>;
+
+    /// IDs currently registered in the scheduler. Used by reconciliation to
+    /// remove orphans left behind by crashes or alarm edits. Adapters that
+    /// cannot enumerate registrations return an empty list.
+    fn list_registered(&self) -> Result<Vec<OccurrenceId>, AppError> {
+        Ok(Vec::new())
+    }
+
+    /// Which backend is active. Used for explicit reliability reporting in the
+    /// UI and logs.
+    fn backend(&self) -> crate::scheduler::SchedulerBackend {
+        crate::scheduler::SchedulerBackend::ProcessFallback
+    }
+
+    /// Capabilities of this backend, including wake limitations.
+    fn capabilities(&self) -> crate::scheduler::SchedulerCapabilities {
+        crate::scheduler::SchedulerCapabilities {
+            backend: self.backend(),
+            native: false,
+            survives_process_exit: false,
+            wake_from_suspend: false,
+            detail: "Scheduler em processo; requer o Klok em execução.".to_owned(),
+        }
+    }
 }
 
 /// Port for persisting alarm occurrences before external effects happen.
@@ -48,6 +76,10 @@ pub trait OccurrenceRepository: Send + Sync {
 
     /// Occurrences for an alarm ordered by scheduled UTC instant.
     async fn list_by_alarm(&self, alarm_id: AlarmId) -> Result<Vec<AlarmOccurrence>, AppError>;
+
+    /// Occurrences that can still trigger (scheduled, firing or snoozed).
+    /// Ordered by scheduled UTC instant.
+    async fn list_active(&self) -> Result<Vec<AlarmOccurrence>, AppError>;
 
     /// Delete an occurrence. Returns whether a row existed.
     async fn delete(&self, id: OccurrenceId) -> Result<bool, AppError>;

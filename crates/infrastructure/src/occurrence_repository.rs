@@ -154,6 +154,19 @@ impl OccurrenceRepository for SqliteOccurrenceRepository {
         Ok(occurrences)
     }
 
+    async fn list_active(&self) -> Result<Vec<AlarmOccurrence>, AppError> {
+        let rows = sqlx::query(
+            "SELECT * FROM alarm_occurrences
+             WHERE status IN ('scheduled', 'firing', 'snoozed')
+             ORDER BY scheduled_at_utc ASC, id ASC",
+        )
+        .fetch_all(&self.pool)
+        .await
+        .map_err(|error| database_error("list active occurrences", error))?;
+
+        rows.iter().map(Self::map_row).collect()
+    }
+
     async fn delete(&self, id: OccurrenceId) -> Result<bool, AppError> {
         let result = sqlx::query("DELETE FROM alarm_occurrences WHERE id = ?")
             .bind(id.as_uuid().to_string())

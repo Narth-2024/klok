@@ -58,12 +58,14 @@ Sequência recomendada para uma pessoa desenvolvendo e aprendendo partes do stac
 
 ## Fase 5 — Scheduler desktop (6–12 dias)
 
-- [ ] `SchedulerPort` e contratos de registro/cancelamento/reconciliação.
-- [ ] Scheduler de processo como fallback.
-- [ ] Adaptador Windows + autostart/tray (inclui protótipo de wake e validar ADR-012).
-- [ ] Adaptador Linux + autostart/tray/systemd quando disponível.
-- [ ] Reconciliação após boot/login/resume/mudança de hora/timezone.
-- [ ] Matriz de testes de energia e ciclo de vida.
+- [x] `SchedulerPort` e contratos de registro/cancelamento/reconciliação (`list_registered`, `backend`, `capabilities`; caso de uso `ReconcileAlarms` idempotente, persistência antes do efeito externo).
+- [x] Scheduler de processo como fallback (`ProcessScheduler` com worker periódico e `take_due`; selecionado quando não há backend nativo e reportado explicitamente).
+- [x] Adaptador Windows + autostart/tray (Task Scheduler via `schtasks /Create /XML` com `WakeToRun`, unidade XML testada localmente, autostart HKCU Run, bandeja Tauri; validação física de wake/suspensão na matriz manual).
+- [x] Adaptador Linux + autostart/tray/systemd quando disponível (units `systemd --user` com `Persistent=true`, autostart XDG, bandeja Tauri; fallback em processo sem systemd; notificação best-effort via `notify-send`).
+- [x] Reconciliação após boot/login/resume/mudança de hora/timezone (passada inicial, detecção de salto de relógio/timezone/offset no runtime Tauri, ocorrências vencidas/firing recuperadas e órfãos removidos).
+- [x] Matriz de testes de energia e ciclo de vida (`docs/POWER_LIFECYCLE_MATRIX.md`; testes automatizados de salto de relógio, snooze, boot, órfãos, worker de processo e units systemd; Windows/suspend físico permanece manual).
+
+**Critério de saída:** `ReconcileAlarms`, `RingOccurrence`, `ProcessScheduler`, adaptador systemd e Task Scheduler cobertos por testes em `tests/integration/tests/phase5_scheduler.rs` e testes de `klok-platform`. O shell Tauri integra single-instance, `--ring`, bandeja, autostart e reconciliação; a validação física de suspensão/wake em Windows/Linux permanece na matriz manual documentada no ADR-012 e em `POWER_LIFECYCLE_MATRIX.md`.
 
 ## Fase 6 — Interface desktop (7–14 dias)
 
@@ -93,15 +95,15 @@ Sequência recomendada para uma pessoa desenvolvendo e aprendendo partes do stac
 | CW-003 | Cálculo de recorrência/timezone/DST | P0 | Concluído (Fase 1) |
 | CW-004 | SQLite + migrations + repositories | P0 | Concluído (Fase 2) |
 | CW-005 | CRUD de alarmes persistido | P0 | Concluído (Fase 2; sem IPC/UI ainda) |
-| CW-006 | Scheduler port + fallback ativo | P0 | Pendente |
+| CW-006 | Scheduler port + fallback ativo | P0 | Concluído (Fase 5) |
 | CW-007 | Áudio local e parar reprodução | P0 | Concluído (Fase 4; backend sem IPC/UI) |
 | CW-008 | Vincular áudio ao alarme | P0 | Concluído no motor (Fase 4; resolução via biblioteca, fallback e preview; integração scheduler/UI nas Fases 5–6) |
 | CW-009 | Snooze/dismiss/idempotência | P0 | Domínio/casos de uso (Fase 1) + persistência SQLite (Fase 2) + stop de sessão de áudio (Fase 4); integração scheduler/UI nas Fases 5–6 |
-| CW-010 | Adaptadores Windows/Linux | P0 | Pendente |
+| CW-010 | Adaptadores Windows/Linux | P0 | Concluído (Fase 5; validação física Windows/wake na matriz manual) |
 | CW-011 | UI relógio e alarmes | P0 | Base de relógio pronta (Fase 0); telas na Fase 6 |
 | CW-012 | Timer e cronômetro | P1 | Domínio pronto (Fase 1); UI na Fase 6 |
 | CW-013 | Biblioteca e playlists | P1 | Concluído (Fase 3; sem IPC/UI; áudio/pré-escuta no motor da Fase 4) |
-| CW-014 | Tray/autostart/notificações | P1 | Pendente |
+| CW-014 | Tray/autostart/notificações | P1 | Concluído (Fase 5; bandeja/autostart e notificação Linux best-effort) |
 | CW-015 | Exportação/importação | P1 | Pendente |
 | CW-016 | Instaladores e release | P0 | Pendente |
 | CW-017 | Android AlarmManager bridge | P2 | Pendente |

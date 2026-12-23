@@ -9,9 +9,11 @@ publish = false
 
 [dev-dependencies]
 chrono = { workspace = true }
+chrono-tz = { workspace = true }
 klok-application = { workspace = true }
 klok-domain = { workspace = true }
 klok-infrastructure = { workspace = true }
+klok-platform = { workspace = true }
 serde_json = { workspace = true }
 sqlx = { workspace = true }
 tempfile = { workspace = true }

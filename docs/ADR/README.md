@@ -13,7 +13,7 @@
 | [ADR-009](009-estrategia-de-tempo.md) | Estratégia de tempo, timezone e DST | Aceita |
 | [ADR-010](010-identificadores-uuid-v7.md) | Identificadores UUID v7 | Aceita |
 | [ADR-011](011-pnpm-toolchain.md) | pnpm fixado e estratégia de toolchain | Aceita |
-| [ADR-012](012-modelo-processo-ring.md) | Modelo de processo e modo headless `--ring` | Proposta (validar na Fase 5) |
+| [ADR-012](012-modelo-processo-ring.md) | Modelo de processo e modo headless `--ring` | Aceita (Fase 5) |
 | [ADR-013](013-portas-assincronas-persistencia.md) | Portas de persistência assíncronas com SQLx/Tokio | Aceita |
 | [ADR-014](014-indexacao-midia-local.md) | Indexação de mídia local com lofty e trabalho fora da UI | Aceita (Fase 3) |
 | [ADR-015](015-politica-audio-alarmes.md) | Política de alarmes simultâneos, preview e fallback de áudio | Aceita (Fase 4) |

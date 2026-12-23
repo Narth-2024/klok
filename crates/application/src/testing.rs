@@ -126,6 +126,14 @@ impl FakeScheduler {
             .copied()
             .collect()
     }
+
+    pub fn scheduled(&self, id: OccurrenceId) -> Option<AlarmOccurrence> {
+        self.scheduled
+            .lock()
+            .expect("fake scheduler lock poisoned")
+            .get(&id)
+            .cloned()
+    }
 }
 
 impl SchedulerPort for FakeScheduler {
@@ -143,6 +151,10 @@ impl SchedulerPort for FakeScheduler {
             .expect("fake scheduler lock poisoned")
             .remove(&occurrence_id);
         Ok(())
+    }
+
+    fn list_registered(&self) -> Result<Vec<OccurrenceId>, AppError> {
+        Ok(self.scheduled_ids())
     }
 }
 
@@ -195,6 +207,26 @@ impl OccurrenceRepository for InMemoryOccurrenceRepository {
             .expect("occurrence repo lock poisoned")
             .values()
             .filter(|occurrence| occurrence.alarm_id() == alarm_id)
+            .cloned()
+            .collect();
+        occurrences.sort_by_key(AlarmOccurrence::scheduled_at_utc);
+        Ok(occurrences)
+    }
+
+    async fn list_active(&self) -> Result<Vec<AlarmOccurrence>, AppError> {
+        let mut occurrences: Vec<_> = self
+            .occurrences
+            .lock()
+            .expect("occurrence repo lock poisoned")
+            .values()
+            .filter(|occurrence| {
+                matches!(
+                    occurrence.status(),
+                    klok_domain::OccurrenceStatus::Scheduled
+                        | klok_domain::OccurrenceStatus::Firing
+                        | klok_domain::OccurrenceStatus::Snoozed
+                )
+            })
             .cloned()
             .collect();
         occurrences.sort_by_key(AlarmOccurrence::scheduled_at_utc);

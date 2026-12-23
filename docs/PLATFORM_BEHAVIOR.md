@@ -64,9 +64,16 @@ Nenhum aplicativo comum garante reprodução de áudio com o computador desligad
 - Falha ao abrir dispositivo retorna erro tipado e não aciona fallback; arquivo configurado ausente/ilegível/corrompido usa o WAV embutido com aviso. Remoção de dispositivo durante a reprodução invalida o stream e a próxima reprodução tenta reabrir a saída.
 - Testes manuais por release devem cobrir: tocar prévia e alarme simultaneamente, parar cada um isoladamente, dois alarmes no mesmo horário, arquivo removido/corrompido, dispositivo removido durante reprodução e ausência total de saída de áudio.
 
-## Modelo de processo (proposta)
+## Modelo de processo (Fase 5)
 
-Ver [ADR-012](ADR/012-modelo-processo-ring.md): instância única, modo headless `klok --ring <occurrence_id>` iniciado pelo agendador nativo, abrindo a janela só quando necessário. A validar no protótipo de 3–5 dias da Fase 5.
+Ver [ADR-012](ADR/012-modelo-processo-ring.md): instância única (`tauri-plugin-single-instance`), modo headless `klok --ring <occurrence_id>` iniciado pelo agendador nativo, com o núcleo `RingOccurrence` validando/persistindo/ reproduzindo antes da UI. A janela é exibida para permitir snooze/desligar quando o alarme dispara.
+
+Implementação por plataforma:
+
+- **Linux:** `SystemdUserScheduler` cria units de usuário em `$XDG_CONFIG_HOME/systemd/user` (`klok-alarm-<id>.service/.timer`) e usa `systemctl --user daemon-reload` + `enable --now`; `Persistent=true` recupera execuções perdidas. Sem `systemctl --user` funcional, o `ProcessScheduler` em processo é usado e o status é exibido na UI. Autostart escreve `~/.config/autostart/klok.desktop`; bandeja usa o tray nativo do Tauri (GNOME pode exigir extensão AppIndicator); notificações usam `notify-send` quando presente.
+- **Windows:** `WindowsTaskScheduler` cria tarefas `\Klok\Klok-<id>` via `schtasks /Create /XML` com `StartBoundary` UTC, `WakeToRun=true`, `StartWhenAvailable=true` e bateria permitida; autostart via `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`; bandeja Tauri nativa.
+- **Fallback em processo:** `ProcessScheduler` mantém timers em memória, com worker que compara o relógio de parede a cada 250 ms (captura ajustes de hora) e dispara ocorrências vencidas; não sobrevive ao fechamento do app.
+- **Reconciliação:** executada no boot/login, após retomada/salto de relógio (>3 s), mudança de timezone/offset e após mutações de alarmes. Também há verificação de ocorrências vencidas a cada 500 ms enquanto o app está ativo. O estado do backend e avisos de wake são expostos em `platform_get_status` (Fase 6).
 
 ## Política de comunicação de confiabilidade
 
@@ -95,3 +102,5 @@ Testes manuais documentados por release:
 - arquivo removido, sem permissão, corrompido e muito longo;
 - dispositivo de áudio removido durante reprodução;
 - banco indisponível, migration falha e banco corrompido.
+
+A matriz detalhada de energia/ciclo de vida, com procedimento e critérios de aceite, está em [POWER_LIFECYCLE_MATRIX.md](POWER_LIFECYCLE_MATRIX.md).

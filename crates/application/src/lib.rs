@@ -12,6 +12,8 @@ pub mod clock;
 pub mod media;
 pub mod playlist;
 pub mod ports;
+pub mod ring;
+pub mod scheduler;
 pub mod testing;
 
 pub use alarm::{FireOccurrence, FireOutcome, ScheduleNextOccurrence};
@@ -23,3 +25,7 @@ pub use audio::{
 };
 pub use media::{RefreshMediaAvailability, RelinkMedia, ScanMediaLibrary, SearchMedia};
 pub use playlist::PlaylistService;
+pub use ring::{RingOccurrence, RingOutcome};
+pub use scheduler::{
+    ReconcileAlarms, ReconcileReport, SchedulerBackend, SchedulerCapabilities, trigger_at_utc,
+};

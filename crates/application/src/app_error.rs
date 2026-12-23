@@ -1,4 +1,4 @@
-use klok_domain::{DomainError, MediaId, OccurrenceId, PlaylistId};
+use klok_domain::{AlarmId, DomainError, MediaId, OccurrenceId, PlaylistId};
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -8,6 +8,9 @@ pub enum AppError {
 
     #[error("occurrence not found: {0}")]
     OccurrenceNotFound(OccurrenceId),
+
+    #[error("alarm not found: {0}")]
+    AlarmNotFound(AlarmId),
 
     #[error("database error: {0}")]
     Database(String),
@@ -50,4 +53,7 @@ pub enum AppError {
 
     #[error("audio playback failed: {0}")]
     AudioPlayback(String),
+
+    #[error("scheduler error: {0}")]
+    Scheduler(String),
 }
