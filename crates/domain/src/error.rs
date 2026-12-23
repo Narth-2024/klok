@@ -1,0 +1,20 @@
+use thiserror::Error;
+
+/// Errors produced by domain invariants.
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum DomainError {
+    #[error("local time must use HH:MM or HH:MM:SS with a valid 24-hour time: {0}")]
+    InvalidLocalTime(String),
+
+    #[error("weekday must be between 1 (Monday) and 7 (Sunday): {0}")]
+    InvalidWeekday(u8),
+
+    #[error("invalid IANA timezone: {0}")]
+    InvalidTimezone(String),
+
+    #[error("weekly recurrence must contain at least one weekday")]
+    EmptyRecurrence,
+
+    #[error("volume must be between 0.0 and 1.0")]
+    InvalidVolume,
+}

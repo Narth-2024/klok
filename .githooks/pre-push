@@ -1,0 +1,19 @@
+#!/usr/bin/env sh
+# Local protection for the main branch.
+# Feature branches are the default workflow; merge into main through review.
+set -eu
+
+if [ "${KLOK_ALLOW_MAIN_PUSH:-0}" = "1" ]; then
+  exit 0
+fi
+
+while read -r _local_ref _local_oid remote_ref _remote_oid; do
+  case "$remote_ref" in
+    refs/heads/main)
+      printf '%s\n' "klok: direct pushes to main are blocked locally." >&2
+      printf '%s\n' "Use a feature branch and merge it into main." >&2
+      printf '%s\n' "Set KLOK_ALLOW_MAIN_PUSH=1 only when intentionally overriding." >&2
+      exit 1
+      ;;
+  esac
+done

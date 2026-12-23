@@ -1,0 +1,88 @@
+# Comportamento por plataforma
+
+## Limite fundamental
+
+Nenhum aplicativo comum garante reprodução de áudio com o computador desligado. Suspensão/hibernação dependem de hardware, firmware, configurações de energia, permissões e integração nativa. O Klok informa o nível de suporte em vez de prometer despertar universal.
+
+## Matriz de capacidade
+
+| Cenário | Windows | Linux | Android (futuro) |
+|---|---|---|---|
+| App aberto / sistema ativo | Suportar | Suportar | Suportar |
+| Janela fechada, processo na bandeja/segundo plano | Suportar com configuração | Depende de sessão/DE | Não se aplica da mesma forma |
+| Processo encerrado | Recuperação por tarefa/serviço conforme configuração | Recuperação por serviço/timer conforme configuração | AlarmManager nativo |
+| Sistema reiniciado | Reconciliação no boot/login | Reconciliação na sessão/serviço | `BOOT_COMPLETED` + reconstrução |
+| Suspenso | Condicional a wake timer/hardware/configuração | Condicional a RTC/hardware/configuração | Sistema gerencia alarmes, sujeito a políticas |
+| Desligado | Não garantido | Não garantido | Não aplicável |
+
+## Modelo de agendamento
+
+- O Alarm Engine calcula a próxima ocorrência.
+- O Scheduler Adapter registra o evento no SO ou mantém timer de processo como fallback.
+- Ao iniciar, retomar ou detectar mudança de relógio/timezone, reconciliar: comparar alarmes ativos, ocorrências persistidas e tarefas registradas; remover órfãos e recriar o que falta.
+- Persistir a ocorrência antes do efeito externo; idempotência por `(alarm_id, scheduled_at_utc)`.
+- Registrar estado e resultado de cada tentativa; fallback explicitamente sinalizado.
+- Reavaliar o relógio civil em intervalos curtos, além de reagir a eventos de resume/mudança de hora.
+
+## Windows 11 x64
+
+- Autostart via inicialização do usuário, com opção explícita.
+- Bandeja: manter processo vivo ao fechar a janela se o usuário habilitar (preferência configurável; não ocultar silenciosamente por padrão).
+- Avaliar Windows Task Scheduler para tarefas persistentes e wake-to-run; documentar permissões e configurações de energia.
+- Não depender apenas de timer Rust em memória.
+- Testar AC/bateria, Modern Standby, hibernação, Fast Startup e wake timers.
+- Se wake timers estiverem desabilitados ou hardware não suportar, informar que o alarme só dispara com o sistema ativo.
+- Empacotamento planejado: NSIS.
+
+## Linux x86_64
+
+- Autostart de sessão via XDG quando disponível; suportar KDE, GNOME e Hyprland sem acoplar a UI a um deles.
+- Bandeja e notificações são capacidades detectadas. GNOME pode exigir extensão; oferecer acesso sem bandeja.
+- `systemd --user` pode servir como serviço/timer de usuário quando disponível; fallback para sessão sem systemd user.
+- Timers systemd persistentes recuperam execuções perdidas conforme configuração, mas não acordam automaticamente hardware suspenso.
+- Wake de suspensão exige RTC/firmware e configuração específica (`WakeSystem=true` costuma exigir auxiliar privilegiado opcional); não prometer suporte universal.
+- Para timers, usar `CLOCK_BOOTTIME` (inclui tempo suspenso) e persistir deadline UTC como segurança.
+- Testar X11/Wayland, PipeWire/PulseAudio, fallback ALSA, diferentes DEs e políticas de energia.
+- Empacotamento planejado: AppImage e PKGBUILD (AUR); Flatpak avaliado depois por restrições de sandbox.
+
+## Android (fase futura)
+
+- Bridge nativa Kotlin para `AlarmManager` e permissões de alarmes exatos.
+- Solicitar permissão especial conforme versão do Android; `setAlarmClock()`, notificações de alta prioridade e tela cheia quando aplicável.
+- `BOOT_COMPLETED` para reconstruir alarmes persistidos; avaliar boot antes do desbloqueio.
+- `NotificationChannel` e reprodução em segundo plano/foreground service conforme permitido.
+- Prever URIs do Storage Access Framework em vez de caminhos absolutos.
+- Testar Doze, App Standby, restrições de fabricante, reboot e revogação de permissões.
+- Informar quando permissões ou otimização de bateria comprometerem a confiabilidade.
+
+## Modelo de processo (proposta)
+
+Ver [ADR-012](ADR/012-modelo-processo-ring.md): instância única, modo headless `klok --ring <occurrence_id>` iniciado pelo agendador nativo, abrindo a janela só quando necessário. A validar no protótipo de 3–5 dias da Fase 5.
+
+## Política de comunicação de confiabilidade
+
+A interface apresenta status por plataforma:
+
+- agendamento nativo ativo;
+- fallback em processo;
+- permissão ausente;
+- wake não suportado;
+- capacidade desconhecida.
+
+Evitar rótulos vagos como “alarme garantido”. O usuário deve entender se o aplicativo precisa permanecer em execução e se o computador precisa estar acordado.
+
+## Matriz de testes de plataforma
+
+Testes manuais documentados por release:
+
+- alarme para daqui a 1 minuto, alarme passado e alarme no limite do minuto;
+- recorrência cruzando meia-noite e fim de mês/ano;
+- DST (horário inexistente e ambíguo);
+- ajuste manual de relógio para frente e para trás;
+- mudança de timezone com alarmes ativos;
+- app fechado, processo morto, logout, reboot, suspend/resume;
+- dois alarmes no mesmo horário e horários próximos;
+- snooze repetido e snooze próximo da próxima ocorrência;
+- arquivo removido, sem permissão, corrompido e muito longo;
+- dispositivo de áudio removido durante reprodução;
+- banco indisponível, migration falha e banco corrompido.

@@ -1,0 +1,28 @@
+[package]
+name = "klok-tauri"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Tauri desktop shell for Klok"
+publish = false
+
+[lib]
+name = "klok_tauri_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { workspace = true }
+
+[dependencies]
+chrono = { workspace = true }
+klok-application = { workspace = true }
+klok-domain = { workspace = true }
+klok-infrastructure = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tauri = { workspace = true }
+
+[lints]
+workspace = true

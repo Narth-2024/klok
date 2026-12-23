@@ -1,0 +1,33 @@
+# Rust
+/target/
+**/target/
+**/*.rs.bk
+
+# Frontend
+node_modules/
+.pnpm-store/
+dist/
+out/
+coverage/
+*.tsbuildinfo
+
+# Tauri generated
+apps/desktop/src-tauri/gen/
+
+# Environment and local data
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite3
+*.db
+*.db-shm
+*.db-wal
+*.log
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

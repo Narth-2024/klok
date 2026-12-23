@@ -1,0 +1,15 @@
+{
+  "name": "klok",
+  "private": true,
+  "packageManager": "pnpm@12.20.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "pnpm --filter klok-desktop dev",
+    "build": "pnpm --filter klok-desktop build",
+    "lint": "pnpm --filter klok-desktop lint",
+    "test": "pnpm --filter klok-desktop test",
+    "tauri": "pnpm --filter klok-desktop tauri"
+  }
+}

@@ -1,0 +1,113 @@
+# Roadmap e status
+
+Sequência recomendada para uma pessoa desenvolvendo e aprendendo partes do stack. Estimativas são intervalos de planejamento, não compromisso de prazo. Não avançar de fase sem cumprir os critérios de saída.
+
+## Fase 0 — Preparação e decisões de projeto (2–4 dias)
+
+- [x] Confirmar nome e identidade visual de trabalho: **Klok** (ADR-007), ícone e shell monocromático inicial.
+- [x] Criar repositório Git em `main` com proteção local via hook `.githooks/pre-push`.
+- [x] Rust stable (1.100.0), `rustfmt`, `clippy`, Node 26.13.1, pnpm 12.20.0 e `@tauri-apps/cli` 2.13.1 disponíveis.
+- [x] Definir versões mínimas: Windows 11 x64; Linux x86_64 (Arch/Manjaro e Ubuntu 24.04+) — ADR-006.
+- [x] Escolher pnpm e fixar package manager — ADR-011.
+- [x] Criar workspace Cargo, crates base e app Tauri 2 mínimo com React + TypeScript.
+- [x] Configurar CI (fmt, clippy, testes Rust, lint/test/build frontend) em Ubuntu + Windows.
+- [x] Escrever ADRs iniciais, README e documentação base.
+
+**Critério de saída:** projeto compila em Linux (validado localmente com `cargo test`, `cargo clippy`, build frontend e build do shell Tauri); compilação Windows e primeiro CI verde ficam pendentes do primeiro push ao GitHub. Arquitetura e decisões registradas.
+
+## Fase 1 — Núcleo de domínio (5–10 dias)
+
+- [ ] Criar entidades `AlarmSchedule`, `AlarmOccurrence`, `Timer` e `Stopwatch` (`Alarm` inicial já existe).
+- [~] Tipos seguros: `LocalTime`, `Weekday`, `AlarmId` prontos; `Duration` pendente.
+- [ ] Cálculo de próxima ocorrência para alarme único e semanal.
+- [ ] Política de timezone e DST (ADR-009) com testes de borda (horário inexistente/ambíguo).
+- [ ] Transições de estado: enabled, scheduled, firing, dismissed, snoozed, missed.
+- [ ] Idempotência por `occurrence_id` determinístico.
+- [ ] Timer/stopwatch com abstração de relógio injetável.
+- [ ] `FakeClock`, `SchedulerPort` + fake scheduler e teste do primeiro marco.
+
+**Primeiro marco verificável:** um teste automatizado cria um alarme recorrente, calcula corretamente a próxima ocorrência com relógio simulado e demonstra que a mesma ocorrência não pode ser disparada duas vezes.
+
+## Fase 2 — Persistência local (2–4 dias)
+
+- [ ] Schema SQLite e migrations versionadas (esboço em `DATABASE.md`).
+- [ ] Repositories SQLx; foreign keys, transações e índices.
+- [ ] CRUD de alarmes, dias de repetição e configurações.
+- [ ] Persistir ocorrências e estado de timers quando necessário.
+- [ ] Testar upgrade de schema e recuperação de banco.
+
+## Fase 3 — Biblioteca de mídia (3–6 dias)
+
+- [ ] Importação de arquivos/pastas; paths normalizados e permissões.
+- [ ] Metadados e duração; detecção de arquivo ausente e relink.
+- [ ] Busca e playlists; scan incremental com progresso por job.
+
+## Fase 4 — Audio Engine (4–8 dias)
+
+- [ ] Prototipar Rodio/CPAL/Symphonia em Windows e Linux; confirmar formatos suportados.
+- [ ] Sessão de reprodução, stop, volume, fade-in; preview separado do alarme.
+- [ ] Política de alarmes simultâneos; falhas de dispositivo/decoder.
+
+## Fase 5 — Scheduler desktop (6–12 dias)
+
+- [ ] `SchedulerPort` e contratos de registro/cancelamento/reconciliação.
+- [ ] Scheduler de processo como fallback.
+- [ ] Adaptador Windows + autostart/tray (inclui protótipo de wake e validar ADR-012).
+- [ ] Adaptador Linux + autostart/tray/systemd quando disponível.
+- [ ] Reconciliação após boot/login/resume/mudança de hora/timezone.
+- [ ] Matriz de testes de energia e ciclo de vida.
+
+## Fase 6 — Interface desktop (7–14 dias)
+
+- [ ] Tokens visuais, tipografia, espaçamento e componentes.
+- [ ] Navegação e dashboard do relógio; lista e editor de alarmes; tela de alarme ativo.
+- [ ] Timer e cronômetro; biblioteca e pré-escuta; settings e status de permissões.
+- [ ] Estados vazios/loading/erro e acessibilidade.
+
+## Fase 7 — Integração, estabilização e release desktop (4–8 dias)
+
+- [ ] E2E (`tauri-driver`/Playwright), testes manuais em hardware real.
+- [ ] Testes de ciclo de vida e consumo de CPU/memória.
+- [ ] Instaladores, ícones, metadados, exportação/importação, changelog e release 1.0.
+
+## Fase 8 — Android (7–15+ dias)
+
+- [ ] Tauri 2 mobile, layout para telas pequenas.
+- [ ] Bridge Kotlin `AlarmManager`, permissão de alarmes exatos, boot receiver.
+- [ ] Notificação/áudio em segundo plano; testes Doze/fabricantes/reboot; build de teste.
+
+## Backlog inicial
+
+| ID | Item | Prioridade | Status |
+|---|---|---|---|
+| CW-001 | Workspace Rust e build desktop mínimo | P0 | Concluído (Fase 0) |
+| CW-002 | Entidades e regras de alarme | P0 | Em andamento (tipos e `Alarm` iniciais) |
+| CW-003 | Cálculo de recorrência/timezone/DST | P0 | Pendente |
+| CW-004 | SQLite + migrations + repositories | P0 | Pendente |
+| CW-005 | CRUD de alarmes persistido | P0 | Pendente |
+| CW-006 | Scheduler port + fallback ativo | P0 | Pendente |
+| CW-007 | Áudio local e parar reprodução | P0 | Pendente |
+| CW-008 | Vincular áudio ao alarme | P0 | Pendente |
+| CW-009 | Snooze/dismiss/idempotência | P0 | Pendente |
+| CW-010 | Adaptadores Windows/Linux | P0 | Pendente |
+| CW-011 | UI relógio e alarmes | P0 | Base de relógio pronta (Fase 0) |
+| CW-012 | Timer e cronômetro | P1 | Pendente |
+| CW-013 | Biblioteca e playlists | P1 | Pendente |
+| CW-014 | Tray/autostart/notificações | P1 | Pendente |
+| CW-015 | Exportação/importação | P1 | Pendente |
+| CW-016 | Instaladores e release | P0 | Pendente |
+| CW-017 | Android AlarmManager bridge | P2 | Pendente |
+| CW-018 | Android áudio e notificações | P2 | Pendente |
+
+## Releases planejados
+
+| Release | Conteúdo |
+|---|---|
+| 0.1.0 — Core prototype | Domínio, relógio, recorrência e testes |
+| 0.2.0 — Persistence | SQLite, CRUD e migrations |
+| 0.3.0 — Audio | Biblioteca inicial e reprodução local |
+| 0.4.0 — Scheduler | Agendamento Windows/Linux e reconciliação |
+| 0.5.0 — Desktop UI | Relógio, alarmes, timer e biblioteca na UI |
+| 0.9.0 — Beta | Instaladores, logs, testes e documentação |
+| 1.0.0 — Desktop stable | Windows + Linux com critérios de aceite completos |
+| 1.1+ — Android | Port mobile e adaptadores nativos |
