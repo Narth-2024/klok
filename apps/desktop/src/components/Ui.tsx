@@ -270,7 +270,7 @@ export function ErrorBanner({
   return (
     <div className="error-banner" role="alert">
       <div>
-        <strong>Algo não saiu como esperado.</strong>
+        <strong>Erro</strong>
         <p>{message}</p>
       </div>
       {onRetry ? (
@@ -350,23 +350,15 @@ export function Modal({
 }
 
 export function SectionHeader({
-  eyebrow,
   title,
-  description,
   actions,
 }: {
-  eyebrow?: string;
   title: string;
-  description?: string;
   actions?: ReactNode;
 }) {
   return (
     <header className="section-header">
-      <div>
-        {eyebrow ? <span className="eyebrow">{eyebrow}</span> : null}
-        <h1>{title}</h1>
-        {description ? <p>{description}</p> : null}
-      </div>
+      <h1>{title}</h1>
       {actions ? <div className="section-header__actions">{actions}</div> : null}
     </header>
   );

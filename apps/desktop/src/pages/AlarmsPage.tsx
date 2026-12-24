@@ -157,7 +157,6 @@ function AlarmEditor({
   return (
     <Modal
       title={alarm ? "Editar alarme" : "Novo alarme"}
-      subtitle="Horário civil no fuso local; o Klok cuida de DST e mudanças de relógio."
       onClose={onClose}
       size="lg"
       footer={
@@ -255,7 +254,7 @@ function AlarmEditor({
           <Field
             label="Som do alarme"
             htmlFor="alarm-sound"
-            hint="Sem som selecionado, ou com arquivo ausente, o Klok usa o som de emergência embutido."
+            hint="Sem som selecionado ou com arquivo ausente, usa o som de emergência embutido."
           >
             <select
               id="alarm-sound"
@@ -439,9 +438,7 @@ export function AlarmsPage({
   return (
     <div className="page">
       <SectionHeader
-        eyebrow="Alarmes"
-        title="Horários que respeitam sua rotina"
-        description="Alarmes únicos ou semanais, com soneca configurável, volume próprio e som local."
+        title="Alarmes"
         actions={
           <Button variant="primary" icon="plus" onClick={openCreate}>
             Novo alarme
@@ -462,7 +459,7 @@ export function AlarmsPage({
         <EmptyState
           icon="alarm"
           title="Nenhum alarme ainda"
-          description="Crie seu primeiro alarme para acordar, lembrar de uma pausa ou organizar o dia."
+          description="Crie um alarme único ou semanal."
           action={
             <Button variant="primary" icon="plus" onClick={openCreate}>
               Criar alarme

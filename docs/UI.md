@@ -37,8 +37,9 @@ A interface do Klok é uma SPA React + TypeScript + Vite executada no WebView do
 
 ## Design e acessibilidade
 
-- Tema monocromático escuro com tokens em `:root` (cores, raios, espaçamento, tipografia) e tipografia monoespaçada para tempos.
-- Layout com sidebar fixa em telas largas e faixa horizontal rolável em telas estreitas; grids colapsam em uma coluna em larguras menores.
+- Direção visual utilitária e sóbria: grafite (`#0e0f11` / `#15171a`), texto marfim (`#e8e6e1`) e um único acento carmesim (`#c82b4c`), com cores semânticas apenas para estados reais. Superfícies planas, divisórias de 1 px, raios de 4–8 px, sem gradientes, glow ou blur.
+- Tipografia IBM Plex Sans (interface) e IBM Plex Mono (relógio, alarmes, timers, cronômetro e durações), empacotadas localmente em `src/assets/fonts` para uso offline.
+- Layout com sidebar compacta em telas largas e faixa horizontal rolável em telas estreitas; grids colapsam em uma coluna em larguras menores. Listas de alarmes, timers e mídia são linhas densas em um único contêiner; o status do agendador fica em Ajustes.
 - Foco visível de alto contraste (`:focus-visible`), skip link para o conteúdo, `aria-current="page"` na navegação, labels em todos os campos, `role="switch"` nos toggles e `aria-label` nos ícones.
 - Modais usam `role="dialog"` (ou `role="alertdialog"` em confirmações destrutivas e no alarme ativo), `aria-modal`, foco inicial no diálogo, fechamento por `Escape` e restauração de foco. O efeito de foco/teclado roda apenas na montagem e lê `onClose` por ref, então re-renders do relógio (1 s) não roubam o foco de campos e selects.
 - Estados de carregamento (`role="status"`), vazio, erro recuperável (`role="alert"` + "Tentar novamente") e toast de erro do backend.
@@ -49,7 +50,7 @@ A interface do Klok é uma SPA React + TypeScript + Vite executada no WebView do
 
 ```bash
 pnpm lint
-pnpm test          # 28 testes Vitest + Testing Library
+pnpm test          # 34 testes Vitest + Testing Library
 pnpm build
 pnpm e2e           # 8 cenários Playwright/Chromium
 ```

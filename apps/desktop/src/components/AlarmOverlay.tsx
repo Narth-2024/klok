@@ -75,10 +75,9 @@ function AlarmOverlayCard({
 
   return (
     <div className="alarm-overlay" role="alertdialog" aria-modal="true" aria-label="Alarme tocando">
-      <div className="alarm-overlay__glow" aria-hidden="true" />
       <div className="alarm-overlay__card">
         <div className="alarm-overlay__badge">
-          <span className="pulse-dot" aria-hidden="true" />
+          <span className="status-dot status-dot--live" aria-hidden="true" />
           Alarme tocando
         </div>
         <p className="alarm-overlay__time" data-testid="ringing-time">

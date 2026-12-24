@@ -335,9 +335,7 @@ export function LibraryPage({
   return (
     <div className="page">
       <SectionHeader
-        eyebrow="Biblioteca"
-        title="Seus sons, somente no seu computador"
-        description="Importe arquivos ou pastas locais, organize playlists e pré-escute antes de escolher o som de um alarme."
+        title="Biblioteca"
         actions={
           <>
             <Button variant="primary" icon="plus" disabled={importing} onClick={() => void addFiles()}>
@@ -431,8 +429,7 @@ export function LibraryPage({
       {audio?.preview ? (
         <section className="preview-bar" aria-label="Pré-escuta ativa">
           <div className="preview-bar__info">
-            <span className="preview-bar__pulse" aria-hidden="true" />
-            <Icon name="music" size={18} />
+            <Icon name="music" size={17} />
             <div>
               <strong>Pré-escuta</strong>
               <p>{previewName}</p>
@@ -468,7 +465,7 @@ export function LibraryPage({
           <EmptyState
             icon="music"
             title="Sua biblioteca está vazia"
-            description="Adicione arquivos WAV, MP3, FLAC ou OGG do seu computador. O Klok apenas indexa referências e nunca move nem apaga seus arquivos."
+            description="Adicione arquivos WAV, MP3, FLAC ou OGG do computador. Os arquivos originais não são alterados."
             action={
               <Button variant="primary" icon="plus" onClick={() => void addFiles()}>
                 Adicionar arquivos
@@ -555,10 +552,7 @@ export function LibraryPage({
 
       <section className="library-section" aria-label="Playlists">
         <div className="library-subheader">
-          <div>
-            <span className="eyebrow">Playlists</span>
-            <h2>Listas locais</h2>
-          </div>
+          <h2>Playlists</h2>
           <form className="playlist-create" onSubmit={createNewPlaylist}>
             <Field label="Nova playlist" htmlFor="new-playlist-name">
               <input
@@ -581,7 +575,7 @@ export function LibraryPage({
           <EmptyState
             icon="library"
             title="Nenhuma playlist criada"
-            description="Crie uma playlist para organizar faixas da sua biblioteca em uma ordem de reprodução."
+            description="Crie uma playlist para ordenar faixas da biblioteca."
           />
         ) : (
           <div className="playlist-grid">

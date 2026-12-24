@@ -196,11 +196,7 @@ export function SettingsPage({
   if (loading && !platformStatus) {
     return (
       <div className="page">
-        <SectionHeader
-          eyebrow="Ajustes"
-          title="Preferências e plataforma"
-          description="Relógio, áudio, comportamento do aplicativo e status do agendador do sistema."
-        />
+        <SectionHeader title="Ajustes" />
         <LoadingState label="Carregando ajustes…" />
       </div>
     );
@@ -209,9 +205,7 @@ export function SettingsPage({
   return (
     <div className="page">
       <SectionHeader
-        eyebrow="Ajustes"
-        title="Preferências e plataforma"
-        description="Relógio, áudio, comportamento do aplicativo e status do agendador do sistema."
+        title="Ajustes"
         actions={
           <Button variant="ghost" icon="refresh" onClick={() => void onReload()}>
             Recarregar
@@ -235,11 +229,8 @@ export function SettingsPage({
       <div className="settings-grid">
         <section className="panel settings-panel" aria-label="Relógio e exibição">
           <header className="panel__top">
-            <div>
-              <span className="eyebrow">Relógio e exibição</span>
-              <h2>Como a hora aparece</h2>
-            </div>
-            <Icon name="clock" />
+            <h2>Relógio e exibição</h2>
+            <Icon name="clock" size={17} />
           </header>
 
           <div className="clock-preview" aria-label="Prévia do relógio">
@@ -280,11 +271,8 @@ export function SettingsPage({
 
         <section className="panel settings-panel" aria-label="Áudio">
           <header className="panel__top">
-            <div>
-              <span className="eyebrow">Áudio</span>
-              <h2>Volume e saída</h2>
-            </div>
-            <Icon name="speaker" />
+            <h2>Áudio</h2>
+            <Icon name="speaker" size={17} />
           </header>
 
           <div className="settings-list">
@@ -306,9 +294,7 @@ export function SettingsPage({
                   void saveSetting("audio.masterVolume", Number(event.target.value) / 100)
                 }
               />
-              <span className="field__hint">
-                Aplicado a alarmes, timers e pré-escuta; nunca altera arquivos originais.
-              </span>
+              <span className="field__hint">Aplicado a alarmes, timers e pré-escuta.</span>
             </label>
 
             <label className="slider-field" htmlFor="preview-volume">
@@ -329,23 +315,20 @@ export function SettingsPage({
                   void saveSetting("audio.previewVolume", Number(event.target.value) / 100)
                 }
               />
-              <span className="field__hint">
-                Volume inicial da pré-escuta na biblioteca, independente dos alarmes.
-              </span>
+              <span className="field__hint">Volume inicial da pré-escuta na biblioteca.</span>
             </label>
           </div>
 
           <div className="device-list">
             <div className="device-list__head">
-              <span className="eyebrow">Dispositivos de saída</span>
+              <span className="panel-label">Dispositivos de saída</span>
               <Button variant="ghost" icon="refresh" onClick={() => void onReloadDevices()}>
                 Atualizar
               </Button>
             </div>
             {devices.length === 0 ? (
               <p className="muted">
-                Nenhum dispositivo de saída foi reportado pelo sistema. O Klok usará o padrão do
-                sistema operacional.
+                Nenhum dispositivo reportado pelo sistema; será usado o padrão do sistema.
               </p>
             ) : (
               <ul>
@@ -362,11 +345,8 @@ export function SettingsPage({
 
         <section className="panel settings-panel" aria-label="Comportamento">
           <header className="panel__top">
-            <div>
-              <span className="eyebrow">Comportamento</span>
-              <h2>Janela, notificações e timers</h2>
-            </div>
-            <Icon name="bell" />
+            <h2>Comportamento</h2>
+            <Icon name="bell" size={17} />
           </header>
 
           <div className="settings-list">
@@ -417,24 +397,20 @@ export function SettingsPage({
               ))}
             </select>
             <span className="field__hint">
-              Limite de timers em preparação, execução ou pausa. Timers concluídos não contam.
+              Timers em preparação, execução ou pausa. Concluídos não contam.
             </span>
           </div>
         </section>
 
         <section className="panel settings-panel" aria-label="Backup e dados">
           <header className="panel__top">
-            <div>
-              <span className="eyebrow">Backup e dados</span>
-              <h2>Exportar e importar</h2>
-            </div>
-            <Icon name="download" />
+            <h2>Backup e dados</h2>
+            <Icon name="download" size={17} />
           </header>
 
           <p className="muted">
-            O arquivo JSON versionado inclui alarmes, referências da biblioteca, playlists e
-            ajustes. Os arquivos de áudio originais não são copiados e timers em andamento não
-            fazem parte do backup.
+            O JSON inclui alarmes, referências da biblioteca, playlists e ajustes. Arquivos de
+            áudio e timers em andamento não fazem parte do backup.
           </p>
 
           <div className="backup-actions">
@@ -488,18 +464,13 @@ export function SettingsPage({
             </div>
           ) : null}
 
-          <p className="hint-text">
-            Arquivos de backup são lidos e gravados somente no caminho escolhido por você.
-          </p>
+          <p className="hint-text">O backup é lido e gravado somente no caminho escolhido.</p>
         </section>
 
         <section className="panel settings-panel" aria-label="Plataforma e diagnóstico">
           <header className="panel__top">
-            <div>
-              <span className="eyebrow">Plataforma</span>
-              <h2>Agendador e diagnóstico</h2>
-            </div>
-            <Icon name="settings" />
+            <h2>Plataforma e diagnóstico</h2>
+            <Icon name="settings" size={17} />
           </header>
 
           {platformStatus ? (
@@ -552,7 +523,7 @@ export function SettingsPage({
               <div className="scheduler-card">
                 <div className="panel__top">
                   <div>
-                    <span className="eyebrow">Agendador de alarmes</span>
+                    <span className="panel-label">Agendador de alarmes</span>
                     <strong>{platformStatus.scheduler.backend}</strong>
                   </div>
                   <Badge tone={platformStatus.scheduler.native ? "good" : "warn"}>
@@ -618,14 +589,6 @@ export function SettingsPage({
           ) : (
             <p className="muted">Status da plataforma indisponível.</p>
           )}
-
-          <div className="privacy-note">
-            <Icon name="check" size={16} />
-            <p>
-              Todos os dados ficam somente neste computador. O Klok não exige conta e não envia
-              dados para a internet.
-            </p>
-          </div>
         </section>
       </div>
     </div>

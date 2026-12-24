@@ -27,6 +27,7 @@ Primeiro release estável para desktop (Linux x86_64 e Windows 11 x64).
 
 ### Alterado
 
+- **Redesign visual:** interface desktop reestruturada na direção utilitária grafite + carmesim + IBM Plex (fontes embarcadas localmente para uso offline). Removidos gradientes, glow, blur, pílulas decorativas, textos de marketing e status técnico da sidebar; títulos diretos por seção, listas densas de alarmes/timers/mídia, atalhos compactos no relógio e status do agendador concentrado em Ajustes, preservando toda a lógica, acessibilidade e atalhos de teclado.
 - Versão do workspace, app desktop e pacote Tauri promovida para `1.0.0`.
 - `tauri.conf.json` com metadados de bundle, instalação NSIS por usuário (`currentUser`) em português/inglês, bootstrapper do WebView2 e configuração Linux para `.deb`/AppImage/pacman.
 - `AppError::Validation` mapeado para a categoria IPC `validation`.

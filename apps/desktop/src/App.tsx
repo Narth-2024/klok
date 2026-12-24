@@ -53,10 +53,10 @@ function TimerAlertBanner({
   return (
     <div className="timer-alert" role="alert">
       <div className="timer-alert__info">
-        <span className="pulse-dot" aria-hidden="true" />
+        <Icon name="bell" size={17} />
         <div>
           <strong>Timer concluído.</strong>
-          <p>O alerta sonoro está tocando até você pará-lo.</p>
+          <p>Alerta sonoro ativo.</p>
         </div>
       </div>
       <button
@@ -66,7 +66,7 @@ function TimerAlertBanner({
         onClick={onStop}
         data-timer-id={timerId}
       >
-        <Icon name="stop" size={16} />
+        <Icon name="stop" size={15} />
         <span>{busy ? "Parando…" : "Parar alerta"}</span>
       </button>
     </div>
@@ -351,13 +351,6 @@ export function App() {
       ? Math.round(settings["timer.maxActive"] as number)
       : 5;
 
-  const schedulerNative = platformStatus?.scheduler.native ?? false;
-  const schedulerShort = platformStatus
-    ? schedulerNative
-      ? "Agendador nativo"
-      : "Fallback em processo"
-    : "Verificando agendador…";
-
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">
@@ -367,12 +360,9 @@ export function App() {
       <aside className="sidebar" aria-label="Navegação principal">
         <div className="brand">
           <span className="brand__mark" aria-hidden="true">
-            <Icon name="clock" size={20} />
+            <Icon name="clock" size={17} />
           </span>
-          <div>
-            <span className="brand__name">Klok</span>
-            <span className="brand__tag">Tempo, local e sob controle</span>
-          </div>
+          <span className="brand__name">Klok</span>
         </div>
 
         <nav className="nav" aria-label="Seções do Klok">
@@ -382,48 +372,16 @@ export function App() {
               type="button"
               className={`nav__item ${page === item.id ? "is-active" : ""}`.trim()}
               aria-current={page === item.id ? "page" : undefined}
-              title={item.description}
               onClick={() => navigate(item.id)}
             >
-              <Icon name={item.icon} size={19} />
+              <Icon name={item.icon} size={17} />
               <span>{item.label}</span>
             </button>
           ))}
         </nav>
-
-        <div className="sidebar__footer">
-          <button
-            type="button"
-            className={`status-pill ${schedulerNative ? "status-pill--good" : "status-pill--warn"}`}
-            onClick={() => navigate("settings")}
-            title="Abrir ajustes da plataforma"
-          >
-            <span className="status-pill__dot" aria-hidden="true" />
-            <span>{schedulerShort}</span>
-          </button>
-          {platformStatus ? (
-            <span className="sidebar__version">Klok {platformStatus.appVersion}</span>
-          ) : null}
-          <span className="sidebar__note">Dados somente neste computador</span>
-        </div>
       </aside>
 
       <div className="workspace">
-        <header className="topbar">
-          <div className="topbar__context">
-            <span className="topbar__eyebrow">
-              {NAV_ITEMS.find((item) => item.id === page)?.description}
-            </span>
-            <strong className="topbar__title">
-              {NAV_ITEMS.find((item) => item.id === page)?.label}
-            </strong>
-          </div>
-          <div className="topbar__clock" aria-label="Hora atual">
-            <Icon name="clock" size={15} />
-            <time>{now.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</time>
-          </div>
-        </header>
-
         <main id="main-content" className="main" tabIndex={-1}>
           {timerAlertId ? (
             <TimerAlertBanner
@@ -442,7 +400,6 @@ export function App() {
               offsetSeconds={offsetSeconds}
               settings={settings}
               alarms={alarms}
-              platformStatus={platformStatus}
               onNavigate={navigate}
               onNewAlarm={requestNewAlarm}
             />

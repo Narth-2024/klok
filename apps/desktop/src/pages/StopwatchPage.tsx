@@ -108,11 +108,7 @@ export function StopwatchPage() {
 
   return (
     <div className="page">
-      <SectionHeader
-        eyebrow="Cronômetro"
-        title="Meça voltas com precisão monotônica"
-        description="O tempo continua correto mesmo se você trocar de tela ou o relógio do sistema mudar."
-      />
+      <SectionHeader title="Cronômetro" />
 
       {error ? <ErrorBanner message={error} onRetry={() => void reloadWithSpinner()} /> : null}
 
@@ -183,12 +179,12 @@ export function StopwatchPage() {
 
           <section className="panel laps-panel" aria-label="Voltas">
             <div className="panel__top">
-              <span className="eyebrow">Voltas</span>
+              <h2>Voltas</h2>
               <span className="muted">{stopwatch.lapsMs.length} registrada(s)</span>
             </div>
             {stopwatch.lapsMs.length === 0 ? (
               <p className="muted laps-panel__empty">
-                Nenhuma volta registrada. Inicie o cronômetro e use “Registrar volta”.
+                Nenhuma volta registrada. Use “Registrar volta” durante a contagem.
               </p>
             ) : (
               <ol className="laps-list">

@@ -24,15 +24,14 @@ async function waitForAppListeners(page: Page) {
 
 test("boots the clock dashboard and navigates through all sections", async ({ page }) => {
   await expect(page.getByText("Acordar", { exact: true })).toBeVisible();
-  await expect(page.getByText("Klok 1.0.0")).toBeVisible();
-  await expect(page.getByRole("button", { name: /Agendador nativo/ })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Seções do Klok" })).toBeVisible();
 
   const expectedSections: Array<[string, string]> = [
-    ["Alarmes", "Horários que respeitam sua rotina"],
-    ["Timer", "Contagens regressivas sob controle"],
-    ["Cronômetro", "Meça voltas com precisão monotônica"],
-    ["Biblioteca", "Seus sons, somente no seu computador"],
-    ["Ajustes", "Preferências e plataforma"],
+    ["Alarmes", "Alarmes"],
+    ["Timer", "Timer"],
+    ["Cronômetro", "Cronômetro"],
+    ["Biblioteca", "Biblioteca"],
+    ["Ajustes", "Ajustes"],
   ];
 
   for (const [navLabel, heading] of expectedSections) {

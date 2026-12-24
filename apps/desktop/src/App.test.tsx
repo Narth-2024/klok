@@ -238,38 +238,29 @@ describe("App shell", () => {
     expect(screen.getByTestId("clock-date")).toBeInTheDocument();
     expect(screen.getAllByText(/America\/Sao_Paulo/).length).toBeGreaterThan(0);
     expect(screen.getByText("Acordar")).toBeInTheDocument();
-    expect(screen.getByText("Scheduler nativo (systemd --user)")).toBeInTheDocument();
 
     const nav = screen.getByRole("navigation", { name: "Seções do Klok" });
 
     fireEvent.click(within(nav).getByRole("button", { name: "Alarmes" }));
     expect(
-      await screen.findByRole("heading", { name: "Horários que respeitam sua rotina" }),
+      await screen.findByRole("heading", { name: "Alarmes" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Acordar" })).toBeInTheDocument();
 
     fireEvent.click(within(nav).getByRole("button", { name: "Timer" }));
-    expect(
-      await screen.findByRole("heading", { name: "Contagens regressivas sob controle" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Timer" })).toBeInTheDocument();
     expect(await screen.findByText("Parar alerta")).toBeInTheDocument();
 
     fireEvent.click(within(nav).getByRole("button", { name: "Cronômetro" }));
-    expect(
-      await screen.findByRole("heading", { name: "Meça voltas com precisão monotônica" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Cronômetro" })).toBeInTheDocument();
     expect(await screen.findByTestId("stopwatch-time")).toHaveTextContent("00:00.00");
 
     fireEvent.click(within(nav).getByRole("button", { name: "Biblioteca" }));
-    expect(
-      await screen.findByRole("heading", { name: "Seus sons, somente no seu computador" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Biblioteca" })).toBeInTheDocument();
     expect(await screen.findByText("Sua biblioteca está vazia")).toBeInTheDocument();
 
     fireEvent.click(within(nav).getByRole("button", { name: "Ajustes" }));
-    expect(
-      await screen.findByRole("heading", { name: "Preferências e plataforma" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Ajustes" })).toBeInTheDocument();
     expect(await screen.findByText("linux · x86_64")).toBeInTheDocument();
     expect(screen.getByText("Alto-falantes internos")).toBeInTheDocument();
   });

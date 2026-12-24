@@ -183,15 +183,11 @@ export function TimerPage({ refreshSignal, maxActive, onAlertCleared }: TimerPag
 
   return (
     <div className="page">
-      <SectionHeader
-        eyebrow="Timer"
-        title="Contagens regressivas sob controle"
-        description="Vários timers independentes, pausa e retomada, com alerta sonoro ao concluir."
-      />
+      <SectionHeader title="Timer" />
 
       <section className="panel timer-create" aria-label="Criar timer">
         <div className="timer-create__presets">
-          <span className="eyebrow">Presets</span>
+          <span className="panel-label">Presets</span>
           <div className="chip-row">
             {PRESETS.map((preset) => (
               <button
@@ -268,7 +264,7 @@ export function TimerPage({ refreshSignal, maxActive, onAlertCleared }: TimerPag
         <EmptyState
           icon="timer"
           title="Nenhum timer criado"
-          description="Escolha um preset ou defina uma duração para começar uma contagem regressiva."
+          description="Escolha um preset ou informe uma duração."
         />
       ) : (
         <ul className="timer-list" aria-label="Timers">
