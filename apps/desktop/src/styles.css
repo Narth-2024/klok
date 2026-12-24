@@ -1988,6 +1988,28 @@ select:disabled {
   font-size: 0.84rem;
 }
 
+.backup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.backup-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid rgba(226, 174, 76, 0.32);
+  border-radius: var(--radius);
+  background: var(--warn-bg);
+}
+
+.backup-confirm .mono {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  word-break: break-all;
+}
+
 .device-list {
   display: flex;
   flex-direction: column;

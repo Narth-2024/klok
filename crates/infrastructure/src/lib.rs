@@ -7,6 +7,7 @@
 #![forbid(unsafe_code)]
 
 pub mod alarm_repository;
+pub mod backup_repository;
 pub mod clock;
 pub mod database;
 pub mod media_repository;
@@ -19,6 +20,7 @@ pub mod settings_repository;
 pub mod timer_repository;
 
 pub use alarm_repository::SqliteAlarmRepository;
+pub use backup_repository::SqliteBackupRepository;
 pub use clock::SystemClock;
 pub use database::SqliteDatabase;
 pub use media_repository::SqliteMediaRepository;

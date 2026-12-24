@@ -12,9 +12,11 @@ publish = false
 async-trait = { workspace = true }
 chrono = { workspace = true }
 klok-domain = { workspace = true }
+serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
 tokio = { version = "1", features = ["sync"] }
+uuid = { workspace = true }
 
 [lints]
 workspace = true

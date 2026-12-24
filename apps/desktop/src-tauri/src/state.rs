@@ -6,9 +6,9 @@ use klok_application::ports::{AudioOutput, Clock, SchedulerPort, SettingsReposit
 use klok_application::{AlarmAudioService, AppError, AudioEngine, ReconcileAlarms, RingOccurrence};
 use klok_domain::Stopwatch;
 use klok_infrastructure::{
-    RodioAudioOutput, SqliteAlarmRepository, SqliteDatabase, SqliteMediaRepository,
-    SqliteOccurrenceRepository, SqlitePlaylistRepository, SqliteSettingsRepository,
-    SqliteTimerRepository, SystemMonotonicClock,
+    RodioAudioOutput, SqliteAlarmRepository, SqliteBackupRepository, SqliteDatabase,
+    SqliteMediaRepository, SqliteOccurrenceRepository, SqlitePlaylistRepository,
+    SqliteSettingsRepository, SqliteTimerRepository, SystemMonotonicClock,
 };
 use klok_platform::{ProcessScheduler, SchedulerRuntime};
 use tokio::sync::Mutex;
@@ -24,6 +24,7 @@ pub struct AppState {
     pub media: Arc<SqliteMediaRepository>,
     pub playlists: Arc<SqlitePlaylistRepository>,
     pub timers: Arc<SqliteTimerRepository>,
+    pub backup: Arc<SqliteBackupRepository>,
     pub monotonic_clock: Arc<SystemMonotonicClock>,
     pub stopwatch: StdMutex<Stopwatch>,
     pub audio_engine: Arc<AudioEngine>,
@@ -62,6 +63,7 @@ impl AppState {
         let media = Arc::new(SqliteMediaRepository::from_database(&database));
         let playlists = Arc::new(SqlitePlaylistRepository::from_database(&database));
         let timers = Arc::new(SqliteTimerRepository::from_database(&database));
+        let backup = Arc::new(SqliteBackupRepository::from_database(&database));
 
         let output: Arc<dyn AudioOutput> = Arc::new(RodioAudioOutput::new());
         let audio_engine = Arc::new(AudioEngine::new(output));
@@ -116,6 +118,7 @@ impl AppState {
             media,
             playlists,
             timers,
+            backup,
             monotonic_clock: Arc::new(SystemMonotonicClock::new()),
             stopwatch: StdMutex::new(Stopwatch::new()),
             audio_engine,

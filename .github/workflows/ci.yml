@@ -37,6 +37,12 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Install Playwright Chromium
+        run: pnpm --dir apps/desktop exec playwright install --with-deps chromium
+
+      - name: E2E
+        run: pnpm e2e
+
   rust:
     name: Rust (${{ matrix.os }})
     strategy:

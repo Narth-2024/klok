@@ -78,15 +78,20 @@ Sequência recomendada para uma pessoa desenvolvendo e aprendendo partes do stac
 
 ## Fase 7 — Integração, estabilização e release desktop (4–8 dias)
 
-- [ ] E2E (`tauri-driver`/Playwright), testes manuais em hardware real.
-- [ ] Testes de ciclo de vida e consumo de CPU/memória.
-- [ ] Instaladores, ícones, metadados, exportação/importação, changelog e release 1.0.
+- [x] E2E Playwright/Chromium com mock autocontido do IPC Tauri (8 cenários em `apps/desktop/e2e/app.spec.ts`, integrado ao CI) e roteiro manual em hardware real (`docs/MANUAL_TEST_CHECKLIST.md`).
+- [x] Testes de ciclo de vida e consumo de CPU/memória (`scripts/perf-smoke.sh` mede a árvore de processos; linha de base e orçamento em `docs/PERFORMANCE.md`; cobertura automatizada de saltos de relógio/suspensão/recuperação permanece em `phase5_scheduler.rs`).
+- [x] Instaladores, ícones, metadados, exportação/importação, changelog e release 1.0 (`CHANGELOG.md`, `docs/RELEASE.md`, `.github/workflows/release.yml`, `tauri.conf.json` com NSIS/`.deb`/AppImage/pacman, backup JSON versionado com validação e transação, UI de confirmação e testes).
+- [ ] Validação física em hardware real (instalação/upgrade em Windows 11 e Linux limpos, áudio/dispositivo físico, bandeja, autostart, wake/suspensão). O roteiro está pronto; os pacotes 1.0.0 são gerados sem assinatura de código e a tag `v1.0.0` ainda não foi publicada.
 
-## Fase 8 — Android (7–15+ dias)
+**Critério de saída:** automação e artefatos de release prontos e verificados localmente/CI; a publicação da tag `v1.0.0` e a matriz física em hardware real são o portão final humano.
+
+## Fase 8 — Android (7–15+ dias) — bloqueada neste ambiente
 
 - [ ] Tauri 2 mobile, layout para telas pequenas.
 - [ ] Bridge Kotlin `AlarmManager`, permissão de alarmes exatos, boot receiver.
 - [ ] Notificação/áudio em segundo plano; testes Doze/fabricantes/reboot; build de teste.
+
+**Bloqueio atual:** não há Android SDK/NDK, `adb`, `sdkmanager`, `gradle`, `JAVA_HOME` configurado nem `rustup` com targets Android (`aarch64-linux-android`, etc.) nesta máquina; apenas `java` do sistema está presente. Sem essas ferramentas não é possível compilar nem validar o app Android. O escopo planejado permanece em `apps/android/README.md` e `docs/PLATFORM_BEHAVIOR.md`.
 
 ## Backlog inicial
 
@@ -106,10 +111,10 @@ Sequência recomendada para uma pessoa desenvolvendo e aprendendo partes do stac
 | CW-012 | Timer e cronômetro | P1 | Concluído (Fases 1 e 6) |
 | CW-013 | Biblioteca e playlists | P1 | Concluído (Fases 3, 4 e 6: scanner, áudio, IPC/UI e pré-escuta) |
 | CW-014 | Tray/autostart/notificações | P1 | Concluído (Fase 5; bandeja/autostart e notificação Linux best-effort) |
-| CW-015 | Exportação/importação | P1 | Pendente |
-| CW-016 | Instaladores e release | P0 | Pendente |
-| CW-017 | Android AlarmManager bridge | P2 | Pendente |
-| CW-018 | Android áudio e notificações | P2 | Pendente |
+| CW-015 | Exportação/importação | P1 | Concluído (Fase 7: backup JSON versionado, validação, transação atômica, UI e testes) |
+| CW-016 | Instaladores e release | P0 | Concluído em código/workflow (Fase 7); tag `v1.0.0` e validação física em hardware pendentes |
+| CW-017 | Android AlarmManager bridge | P2 | Bloqueado (Fase 8 sem Android SDK/NDK/targets) |
+| CW-018 | Android áudio e notificações | P2 | Bloqueado (Fase 8 sem Android SDK/NDK/targets) |
 
 ## Releases planejados
 
@@ -121,5 +126,5 @@ Sequência recomendada para uma pessoa desenvolvendo e aprendendo partes do stac
 | 0.4.0 — Scheduler | Agendamento Windows/Linux e reconciliação |
 | 0.5.0 — Desktop UI | Relógio, alarmes, timer e biblioteca na UI |
 | 0.9.0 — Beta | Instaladores, logs, testes e documentação |
-| 1.0.0 — Desktop stable | Windows + Linux com critérios de aceite completos |
-| 1.1+ — Android | Port mobile e adaptadores nativos |
+| 1.0.0 — Desktop stable | Implementado (Linux + Windows; backup, E2E, instaladores, changelog e workflow de release). Publicação da tag e validação física de hardware pendentes |
+| 1.1+ — Android | Port mobile e adaptadores nativos (bloqueado neste ambiente sem SDK/NDK Android) |

@@ -10,6 +10,7 @@
     "build": "pnpm --filter klok-desktop build",
     "lint": "pnpm --filter klok-desktop lint",
     "test": "pnpm --filter klok-desktop test",
-    "tauri": "pnpm --filter klok-desktop tauri"
+    "tauri": "pnpm --filter klok-desktop tauri",
+    "e2e": "pnpm --filter klok-desktop e2e"
   }
 }

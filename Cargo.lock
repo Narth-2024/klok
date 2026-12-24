@@ -2147,19 +2147,21 @@ dependencies = [
 
 [[package]]
 name = "klok-application"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "async-trait",
  "chrono",
  "klok-domain",
+ "serde",
  "serde_json",
  "thiserror 2.0.24",
  "tokio",
+ "uuid",
 ]
 
 [[package]]
 name = "klok-domain"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "chrono",
  "chrono-tz",
@@ -2171,7 +2173,7 @@ dependencies = [
 
 [[package]]
 name = "klok-infrastructure"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -2191,7 +2193,7 @@ dependencies = [
 
 [[package]]
 name = "klok-integration-tests"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "chrono",
  "chrono-tz",
@@ -2208,7 +2210,7 @@ dependencies = [
 
 [[package]]
 name = "klok-platform"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "chrono",
  "chrono-tz",
@@ -2222,7 +2224,7 @@ dependencies = [
 
 [[package]]
 name = "klok-tauri"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "chrono",
  "klok-application",

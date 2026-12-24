@@ -21,7 +21,9 @@ export type IconName =
   | "bell"
   | "check"
   | "chevron"
-  | "speaker";
+  | "speaker"
+  | "download"
+  | "upload";
 
 const ICON_PATHS: Record<IconName, ReactNode> = {
   clock: (
@@ -109,6 +111,8 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
       <path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" />
     </>
   ),
+  download: <path d="M12 3v12M7 10l5 5 5-5M4 20h16" />,
+  upload: <path d="M12 21V9M7 14l5-5 5 5M4 4h16" />,
 };
 
 export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {

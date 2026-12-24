@@ -8,9 +8,10 @@ use klok_application::ports::{
     AlarmRepository, MediaRepository, OccurrenceRepository, ScanRequest, SettingsRepository,
     TimerRepository, TimerSnapshot,
 };
+use klok_application::settings::{default_settings, validate_setting};
 use klok_application::{
-    AppError, PlaylistService, PreviewMedia, ReconcileReport, RefreshMediaAvailability,
-    RelinkMedia, ScanMediaLibrary, SearchMedia, trigger_at_utc,
+    AppError, BackupService, PlaylistService, PreviewMedia, ReconcileReport,
+    RefreshMediaAvailability, RelinkMedia, ScanMediaLibrary, SearchMedia, trigger_at_utc,
 };
 use klok_domain::{
     Alarm, AlarmId, DurationMs, MediaId, OccurrenceId, OccurrenceStatus, PlaylistId, ScanJobId,
@@ -22,9 +23,9 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::dto::{
     ActiveAlarmDto, AlarmDto, AlarmInput, ApiError, ApiResult, AudioDeviceDto, AudioStateDto,
-    AvailabilityReportDto, ClockDto, MediaDto, OccurrenceDto, PlatformStatusDto, PlaylistDto,
-    ScanProgressDto, ScanSummaryDto, SchedulerReportDto, SettingsMap, StopwatchDto, TimerDto,
-    parse_uuid,
+    AvailabilityReportDto, BackupExportDto, BackupImportDto, BackupSummaryDto, ClockDto, MediaDto,
+    OccurrenceDto, PlatformStatusDto, PlaylistDto, ScanProgressDto, ScanSummaryDto,
+    SchedulerReportDto, SettingsMap, StopwatchDto, TimerDto, parse_uuid,
 };
 use crate::state::AppState;
 
@@ -920,57 +921,164 @@ pub fn stopwatch_reset(state: State<'_, AppState>) -> StopwatchDto {
 }
 
 // ---------------------------------------------------------------------------
-// Settings
+// Backup / export / import
 // ---------------------------------------------------------------------------
 
-fn default_settings() -> SettingsMap {
-    let mut map = SettingsMap::new();
-    map.insert("clock.showSeconds".to_owned(), json!(true));
-    map.insert("clock.showDate".to_owned(), json!(true));
-    map.insert("clock.use24Hour".to_owned(), json!(true));
-    map.insert("audio.masterVolume".to_owned(), json!(1.0));
-    map.insert("audio.previewVolume".to_owned(), json!(0.7));
-    map.insert("behavior.closeToTray".to_owned(), json!(false));
-    map.insert("behavior.notifications".to_owned(), json!(true));
-    map.insert("timer.maxActive".to_owned(), json!(5));
-    map
+const MAX_BACKUP_BYTES: u64 = 32 * 1024 * 1024;
+const SCHEDULER_EVENT: &str = "scheduler://reconciled";
+
+fn backup_service(state: &AppState) -> BackupService {
+    BackupService::new(
+        state.alarms.clone(),
+        state.media.clone(),
+        state.playlists.clone(),
+        state.settings.clone(),
+        state.backup.clone(),
+    )
 }
 
-fn validate_setting(key: &str, value: &Value) -> ApiResult<()> {
-    let bool_key = matches!(
-        key,
-        "clock.showSeconds"
-            | "clock.showDate"
-            | "clock.use24Hour"
-            | "behavior.closeToTray"
-            | "behavior.notifications"
-    );
-    if bool_key {
-        if value.is_boolean() {
-            return Ok(());
-        }
-        return Err(ApiError::validation(format!(
-            "configuração {key} deve ser booleana"
-        )));
+fn read_backup_file(path: &str) -> ApiResult<String> {
+    let trimmed = path.trim();
+    if trimmed.is_empty() {
+        return Err(ApiError::validation(
+            "informe o caminho do arquivo de backup",
+        ));
     }
-    match key {
-        "audio.masterVolume" | "audio.previewVolume" => match value.as_f64() {
-            Some(volume) if (0.0..=1.0).contains(&volume) => Ok(()),
-            _ => Err(ApiError::validation(format!(
-                "configuração {key} deve ser um número entre 0 e 1"
-            ))),
-        },
-        "timer.maxActive" => match value.as_u64() {
-            Some(limit) if (1..=20).contains(&limit) => Ok(()),
-            _ => Err(ApiError::validation(
-                "timer.maxActive deve ser um inteiro entre 1 e 20",
-            )),
-        },
-        _ => Err(ApiError::validation(format!(
-            "configuração desconhecida: {key}"
-        ))),
+    let metadata = std::fs::metadata(trimmed).map_err(|error| {
+        ApiError::from(AppError::Storage(format!(
+            "falha ao abrir arquivo de backup: {error}"
+        )))
+    })?;
+    if !metadata.is_file() {
+        return Err(ApiError::validation(
+            "o caminho selecionado não é um arquivo de backup",
+        ));
     }
+    if metadata.len() > MAX_BACKUP_BYTES {
+        return Err(ApiError::validation(
+            "arquivo de backup excede o limite de 32 MiB",
+        ));
+    }
+    std::fs::read_to_string(trimmed).map_err(|error| {
+        ApiError::from(AppError::Storage(format!(
+            "falha ao ler arquivo de backup: {error}"
+        )))
+    })
 }
+
+#[tauri::command]
+pub async fn backup_export(state: State<'_, AppState>, path: String) -> ApiResult<BackupExportDto> {
+    let target = path.trim().to_owned();
+    if target.is_empty() {
+        return Err(ApiError::validation(
+            "informe o caminho do arquivo de backup",
+        ));
+    }
+    let _operation = state.operation_lock.lock().await;
+    let _timer = state.timer_lock.lock().await;
+    let service = backup_service(state.inner());
+    let document = service
+        .export(state.clock.now_utc(), env!("CARGO_PKG_VERSION"))
+        .await?;
+    let encoded = serde_json::to_string_pretty(&document).map_err(|error| {
+        ApiError::from(AppError::Storage(format!("falha ao gerar backup: {error}")))
+    })?;
+    std::fs::write(&target, encoded).map_err(|error| {
+        ApiError::from(AppError::Storage(format!(
+            "falha ao escrever arquivo de backup: {error}"
+        )))
+    })?;
+    Ok(BackupExportDto {
+        path: target,
+        summary: document.summary().into(),
+    })
+}
+
+#[tauri::command]
+pub fn backup_preview(path: String) -> ApiResult<BackupSummaryDto> {
+    let input = read_backup_file(&path)?;
+    Ok(BackupService::preview(&input)?.into())
+}
+
+#[tauri::command]
+pub async fn backup_import(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: String,
+) -> ApiResult<BackupImportDto> {
+    let target = path.trim().to_owned();
+    let input = read_backup_file(&target)?;
+    let _operation = state.operation_lock.lock().await;
+    let _timer = state.timer_lock.lock().await;
+    let state_ref = state.inner();
+
+    let active_firing: Vec<OccurrenceId> = state_ref
+        .occurrences
+        .list_active()
+        .await?
+        .into_iter()
+        .filter(|occurrence| occurrence.status() == OccurrenceStatus::Firing)
+        .map(|occurrence| occurrence.id())
+        .collect();
+
+    let service = backup_service(state_ref);
+    let summary = service.import_json(&input).await?;
+
+    for occurrence in active_firing {
+        let _ = state_ref.audio_engine.stop_alarm(occurrence).await;
+    }
+
+    let imported = state_ref.settings.list().await?;
+    let master_volume = imported
+        .get("audio.masterVolume")
+        .and_then(Value::as_f64)
+        .filter(|volume| (0.0..=1.0).contains(volume))
+        .unwrap_or(1.0) as f32;
+    state_ref
+        .audio_engine
+        .set_master_volume(master_volume)
+        .await?;
+    let close_to_tray = imported
+        .get("behavior.closeToTray")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    state_ref
+        .close_to_tray
+        .store(close_to_tray, Ordering::Relaxed);
+
+    let scheduler = match reconcile_locked(state_ref).await {
+        Ok(report) => {
+            let dto: SchedulerReportDto = report.into();
+            let _ = app.emit(
+                SCHEDULER_EVENT,
+                json!({
+                    "scheduled": dto.scheduled,
+                    "cancelled": dto.cancelled,
+                    "due": dto.due,
+                    "failures": dto.failures,
+                }),
+            );
+            dto
+        }
+        Err(error) => SchedulerReportDto {
+            now: None,
+            scheduled: 0,
+            cancelled: 0,
+            due: 0,
+            failures: vec![format!("falha na reconciliação após importação: {error}")],
+        },
+    };
+
+    Ok(BackupImportDto {
+        path: target,
+        summary: summary.into(),
+        scheduler,
+    })
+}
+
+// ---------------------------------------------------------------------------
+// Settings
+// ---------------------------------------------------------------------------
 
 async fn current_settings(state: &AppState) -> ApiResult<SettingsMap> {
     let mut map = default_settings();
@@ -990,7 +1098,7 @@ pub async fn settings_set(
     key: String,
     value: Value,
 ) -> ApiResult<SettingsMap> {
-    validate_setting(&key, &value)?;
+    validate_setting(&key, &value).map_err(ApiError::from)?;
     let _guard = state.timer_lock.lock().await;
     state
         .settings

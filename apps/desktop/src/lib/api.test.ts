@@ -4,21 +4,30 @@ const mocks = vi.hoisted(() => ({
   invoke: vi.fn(),
   listen: vi.fn(),
   openDialog: vi.fn(),
+  saveDialog: vi.fn(),
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: mocks.listen }));
-vi.mock("@tauri-apps/plugin-dialog", () => ({ open: mocks.openDialog }));
+vi.mock("@tauri-apps/plugin-dialog", () => ({
+  open: mocks.openDialog,
+  save: mocks.saveDialog,
+}));
 
 import {
   createTimer,
   errorMessage,
+  exportBackup,
+  importBackup,
   importMedia,
   listMedia,
   onAlarmRinging,
   onTimerCompleted,
   pickAudioFiles,
+  pickBackupFile,
+  pickBackupSavePath,
   pickDirectory,
+  previewBackup,
   saveAlarm,
   setSetting,
   settingsBool,
@@ -30,6 +39,7 @@ beforeEach(() => {
   mocks.invoke.mockReset().mockResolvedValue(null);
   mocks.listen.mockReset().mockResolvedValue(() => undefined);
   mocks.openDialog.mockReset().mockResolvedValue(null);
+  mocks.saveDialog.mockReset().mockResolvedValue(null);
 });
 
 describe("API wrappers", () => {
@@ -115,6 +125,38 @@ describe("API wrappers", () => {
     await expect(pickDirectory()).resolves.toBe("/music");
     mocks.openDialog.mockResolvedValueOnce(["/not-a-directory"]);
     await expect(pickDirectory()).resolves.toBeNull();
+  });
+
+  it("forwards backup commands and backup dialogs", async () => {
+    await exportBackup("/tmp/klok.json");
+    expect(mocks.invoke).toHaveBeenCalledWith("backup_export", { path: "/tmp/klok.json" });
+
+    await previewBackup("/tmp/klok.json");
+    expect(mocks.invoke).toHaveBeenCalledWith("backup_preview", { path: "/tmp/klok.json" });
+
+    await importBackup("/tmp/klok.json");
+    expect(mocks.invoke).toHaveBeenCalledWith("backup_import", { path: "/tmp/klok.json" });
+
+    mocks.saveDialog.mockResolvedValueOnce("/tmp/export.json");
+    await expect(pickBackupSavePath()).resolves.toBe("/tmp/export.json");
+    expect(mocks.saveDialog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        defaultPath: expect.stringMatching(/^klok-backup-\d{4}-\d{2}-\d{2}\.json$/),
+        filters: [{ name: "Backup do Klok", extensions: ["json"] }],
+      }),
+    );
+    mocks.saveDialog.mockResolvedValueOnce(null);
+    await expect(pickBackupSavePath()).resolves.toBeNull();
+
+    mocks.openDialog.mockResolvedValueOnce("/tmp/import.json");
+    await expect(pickBackupFile()).resolves.toBe("/tmp/import.json");
+    expect(mocks.openDialog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        multiple: false,
+        directory: false,
+        filters: [{ name: "Backup do Klok", extensions: ["json"] }],
+      }),
+    );
   });
 
   it("reads setting values with safe fallbacks", () => {

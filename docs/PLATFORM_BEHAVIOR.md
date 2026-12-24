@@ -32,7 +32,7 @@ Nenhum aplicativo comum garante reprodução de áudio com o computador desligad
 - Não depender apenas de timer Rust em memória.
 - Testar AC/bateria, Modern Standby, hibernação, Fast Startup e wake timers.
 - Se wake timers estiverem desabilitados ou hardware não suportar, informar que o alarme só dispara com o sistema ativo.
-- Empacotamento planejado: NSIS.
+- Empacotamento 1.0.0: NSIS por usuário (`currentUser`), idiomas `PortugueseBR`/`English`, WebView2 via `downloadBootstrapper` silencioso; instalador sem assinatura de código nesta release.
 
 ## Linux x86_64
 
@@ -43,7 +43,7 @@ Nenhum aplicativo comum garante reprodução de áudio com o computador desligad
 - Wake de suspensão exige RTC/firmware e configuração específica (`WakeSystem=true` costuma exigir auxiliar privilegiado opcional); não prometer suporte universal.
 - Para timers, usar `CLOCK_BOOTTIME` (inclui tempo suspenso) e persistir deadline UTC como segurança.
 - Testar X11/Wayland, PipeWire/PulseAudio, fallback ALSA, diferentes DEs e políticas de energia.
-- Empacotamento planejado: AppImage e PKGBUILD (AUR); Flatpak avaliado depois por restrições de sandbox.
+- Empacotamento 1.0.0: `.deb`, AppImage e receita pacman/AUR (`pkgname: "klok-bin"`); validar o PKGBUILD em Arch/Manjaro antes de publicar no AUR. Flatpak avaliado depois por restrições de sandbox. O AppImage não embute media framework próprio e usa as bibliotecas do sistema.
 
 ## Android (fase futura)
 
@@ -103,4 +103,12 @@ Testes manuais documentados por release:
 - dispositivo de áudio removido durante reprodução;
 - banco indisponível, migration falha e banco corrompido.
 
-A matriz detalhada de energia/ciclo de vida, com procedimento e critérios de aceite, está em [POWER_LIFECYCLE_MATRIX.md](POWER_LIFECYCLE_MATRIX.md).
+A matriz detalhada de energia/ciclo de vida, com procedimento e critérios de aceite, está em [POWER_LIFECYCLE_MATRIX.md](POWER_LIFECYCLE_MATRIX.md). O checklist completo de instalação, áudio, bandeja, autostart, backup, desempenho e Windows 11 está em [MANUAL_TEST_CHECKLIST.md](MANUAL_TEST_CHECKLIST.md); o processo de empacotamento/publicação em [RELEASE.md](RELEASE.md).
+
+## Release 1.0.0 e workflow
+
+- Versão sincronizada em `Cargo.toml`, `apps/desktop/package.json` e `apps/desktop/src-tauri/tauri.conf.json` (`scripts/verify-release-version.mjs` valida a tag).
+- `.github/workflows/release.yml` roda em tags `v*`, compila em Ubuntu 24.04 (`.deb` + AppImage) e Windows 2022 (NSIS) e anexa os artefatos a um rascunho de GitHub Release via `tauri-apps/tauri-action@v0`.
+- Metadados do bundle: publisher, homepage, copyright, licença MIT + `LICENSE`, descrições, categoria `Utility` e ícones 32/64/128/128@2x/512/`.icns`/`.ico`.
+- Assinatura de código não está configurada nesta release; Windows SmartScreen pode alertar sobre editor desconhecido.
+- Backup/exportação e importação funcionam igualmente nas duas plataformas via UI (**Ajustes → Backup e dados**) com diálogos nativos; o arquivo JSON não inclui áudio nem dados transitórios.

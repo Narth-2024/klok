@@ -38,10 +38,10 @@ Tauri Shell (apps/desktop/src-tauri — klok-tauri)
 | Crate | Responsabilidade | Estado atual |
 |---|---|---|
 | `klok-domain` | Entidades, value objects, regras puras, erros de domínio | `Alarm`, `AlarmSchedule`, `AlarmOccurrence`, `Timer`, `Stopwatch`, `MediaFile`, `MediaMetadata`, `MediaAvailability`, `Playlist`, `AlarmAudioQueue`/`AlarmQueueDecision`, validação de volume, recorrência/DST, IDs determinísticos/UUID v7 e relógio monotônico |
-| `klok-application` | Casos de uso e portas/interfaces | Portas `Clock`, `SchedulerPort`, `MediaScanner`, `AudioOutput`/`AudioPlaybackHandle` e repositories assíncronos (`AlarmRepository`, `OccurrenceRepository`, `SettingsRepository`, `TimerRepository`, `MediaRepository`, `PlaylistRepository`); casos de uso de relógio, agendamento, disparo idempotente, scan incremental, busca, disponibilidade, relink, playlists, `AudioEngine`, `AlarmAudioService` e `PreviewMedia`; `FakeClock`/fakes de teste incluindo `FakeAudioOutput` |
-| `klok-infrastructure` | Implementações concretas de portas | `SystemClock`; `SqliteDatabase` (migrations embutidas, integridade, FK/WAL); repositories SQLx de alarmes, ocorrências, configurações, timers, mídia e playlists; `FileSystemMediaScanner` (lofty + SHA-256 em `spawn_blocking`); `RodioAudioOutput` (Rodio/CPAL/Symphonia, fallback embutido e `probe_audio_file`) |
+| `klok-application` | Casos de uso e portas/interfaces | Portas `Clock`, `SchedulerPort`, `MediaScanner`, `AudioOutput`/`AudioPlaybackHandle` e repositories assíncronos (`AlarmRepository`, `OccurrenceRepository`, `SettingsRepository`, `TimerRepository`, `MediaRepository`, `PlaylistRepository`, `BackupRepository`); casos de uso de relógio, agendamento, disparo idempotente, scan incremental, busca, disponibilidade, relink, playlists, `AudioEngine`, `AlarmAudioService`, `PreviewMedia`, `BackupService` (exportar/validar/importar) e defaults/validação de settings; `FakeClock`/fakes de teste incluindo `FakeAudioOutput` |
+| `klok-infrastructure` | Implementações concretas de portas | `SystemClock`; `SqliteDatabase` (migrations embutidas, integridade, FK/WAL); repositories SQLx de alarmes, ocorrências, configurações, timers, mídia, playlists e backup transacional (`SqliteBackupRepository`); `FileSystemMediaScanner` (lofty + SHA-256 em `spawn_blocking`); `RodioAudioOutput` (Rodio/CPAL/Symphonia, fallback embutido e `probe_audio_file`) |
 | `klok-platform` | Traits e adaptadores específicos de SO | Detecção de SO/arquitetura, `ProcessScheduler` (fallback com worker), `SystemdUserScheduler` (Linux), `WindowsTaskScheduler`, autostart XDG/HKCU Run, notificações `notify-send`, parsing de `--ring` e relatório de capacidades/wake |
-| `klok-tauri` | Composição, comandos, eventos, DTOs IPC | `AppState` com DB/repos/áudio/scheduler/stopwatch/monotonic clock, runtime de reconciliação/disparo/timers, single-instance, `--ring`, bandeja, autostart, relatório de plataforma e comandos IPC completos (Fase 6) |
+| `klok-tauri` | Composição, comandos, eventos, DTOs IPC | `AppState` com DB/repos/áudio/scheduler/stopwatch/monotonic clock/backup, runtime de reconciliação/disparo/timers, single-instance, `--ring`, bandeja, autostart, relatório de plataforma e comandos IPC completos (Fases 6–7, incluindo exportação/importação de backup) |
 
 Divisões futuras (`klok-alarm`, `klok-timer`, `klok-audio`, `klok-media`, `klok-storage`) só serão feitas quando houver necessidade real; ver ADR-008.
 
@@ -69,7 +69,7 @@ Ver [ADR-009](ADR/009-estrategia-de-tempo.md). Em resumo: instante absoluto em U
 
 ## Contratos IPC
 
-### Implementado (Fases 0–6)
+### Implementado (Fases 0–7)
 
 Todos os comandos usam DTOs `camelCase` em `apps/desktop/src-tauri/src/dto.rs` e wrappers tipados em `apps/desktop/src/lib/api.ts`; erros são convertidos para `ApiError { code, category, message }`:
 
@@ -81,19 +81,20 @@ Todos os comandos usam DTOs `camelCase` em `apps/desktop/src-tauri/src/dto.rs` e
 - **Timers:** `timers_list`, `timer_create` (respeita `timer.maxActive`), `timer_start`, `timer_pause`, `timer_resume`, `timer_cancel`, `timer_restart`, `timer_stop_alert`, `timer_delete`.
 - **Stopwatch:** `stopwatch_get`, `stopwatch_start`, `stopwatch_stop`, `stopwatch_lap`, `stopwatch_reset` (estado monotônico em memória).
 - **Settings/System:** `settings_get_all`, `settings_set` (valida e aplica volume master/close-to-tray), `platform_get_status`, `platform_set_autostart`, `scheduler_reconcile`, `window_hide`.
+- **Backup (Fase 7):** `backup_export(path)` → `BackupExportDto { path, summary }`; `backup_preview(path)` → `BackupSummaryDto`; `backup_import(path)` → `BackupImportDto { path, summary, scheduler }`. Leitura limitada a 32 MiB; exportação/importação adquirem `operation_lock` e `timer_lock`; importação valida antes de substituir, para áudio de alarmes tocando, reaplica volume master/close-to-tray, reconcilia o scheduler e emite `scheduler://reconciled`.
 
 Eventos emitidos: `alarm://ringing` (occurrence id), `alarm://error` (mensagem), `scheduler://reconciled` (`scheduled`, `cancelled`, `due`, `failures`), `timer://completed` (`{ timerId, audio }`) e `media://scan-progress` (`ScanProgressDto`). O runtime Tauri reconcilia no boot e em saltos de relógio/timezone, dispara ocorrências vencidas a cada 500 ms e conclui timers vencidos, iniciando o alerta sonoro.
 
 ### Erros
 
-Categorias: `validation`, `not_found`, `permission_denied`, `unsupported`, `io`, `audio`, `database`, `scheduler`, `internal`. Erros tipados, sem stack traces ou caminhos sensíveis desnecessários. Operações de scan retornam `job_id` e publicam progresso por evento.
+Categorias: `validation`, `not_found`, `permission_denied`, `unsupported`, `io`, `audio`, `database`, `scheduler`, `internal`. `AppError::Validation` (usado pelo backup e validação de settings) mapeia para `validation`. Erros tipados, sem stack traces ou caminhos sensíveis desnecessários. Operações de scan retornam `job_id` e publicam progresso por evento.
 
 ## Segurança Tauri
 
-- Somente capabilities necessárias (`capabilities/default.json` usa `core:default` e `dialog:default` para seleção nativa de arquivos/pastas de áudio).
-- Validar caminhos no backend; não aceitar shell arbitrário nem permissões amplas de filesystem.
+- Somente capabilities necessárias (`capabilities/default.json` usa `core:default` e `dialog:default` para seleção nativa de arquivos/pastas de áudio e arquivos de backup).
+- Validar caminhos no backend; não aceitar shell arbitrário nem permissões amplas de filesystem. O backup valida o caminho escolhido, aceita somente arquivo regular de até 32 MiB e grava somente no destino informado.
 - Revisar plugins e dependências antes de cada release.
-- CSP restritiva será definida quando a UI passar a carregar conteúdo além do bundle local (hoje `csp: null` é provisório).
+- CSP restritiva será definida quando a UI passar a carregar conteúdo além do bundle local (hoje `csp: null` é provisório; todo o conteúdo é empacotado localmente).
 
 ## Testes
 
@@ -102,9 +103,11 @@ Categorias: `validation`, `not_found`, `permission_denied`, `unsupported`, `io`,
 - Integração de persistência: `tests/integration/tests/phase2_persistence.rs` (CRUD transacional, FK/cascata, ocorrências, settings, timers, upgrade de schema, banco corrompido).
 - Integração de biblioteca de mídia: `tests/integration/tests/phase3_media_library.rs` (scanner real com WAVs gerados, metadados/duração, progresso por job, scan incremental, symlinks, permissões, relink, busca, playlists e upgrade v2→v3).
 - Integração do motor de áudio: `tests/integration/tests/phase4_audio_engine.rs` (preview isolado do alarme, stop/volume/fade-in, fila de alarmes simultâneos, fallback embutido, falhas tipadas de dispositivo/decoder, resolução de mídia do alarme e decodificação real de WAV/MP3/FLAC/OGG).
-- Frontend: Vitest + Testing Library (`api.test.ts`, `format.test.ts`, `time.test.ts`, `ClockFace.test.tsx`, `App.test.tsx` com backend Tauri mockado — navegação, overlay de alarme ativo, settings, eventos e erros).
-- E2E: Playwright / `tauri-driver` na Fase 7.
-- Plataforma: matriz manual documentada (boot, resume, tray, áudio, permissões).
+- Integração de backup: `tests/integration/tests/phase7_backup.rs` (round-trip, validação estrita, transação/rollback, dados transitórios excluídos).
+- Frontend: Vitest + Testing Library (`api.test.ts`, `format.test.ts`, `time.test.ts`, `ClockFace.test.tsx`, `App.test.tsx` com backend Tauri mockado — navegação, overlay de alarme ativo, settings, backup, eventos e erros; 28 testes).
+- E2E: Playwright/Chromium (`apps/desktop/e2e/app.spec.ts`) contra o bundle de produção com mock autocontido de `window.__TAURI_INTERNALS__`, eventos e diálogos; 8 cenários integrados ao CI.
+- Desempenho: `scripts/perf-smoke.sh` + linha de base em `docs/PERFORMANCE.md`.
+- Plataforma: matriz manual documentada (`docs/MANUAL_TEST_CHECKLIST.md`, `docs/POWER_LIFECYCLE_MATRIX.md` — boot, resume, tray, áudio, permissões, instaladores).
 
 ## Persistência local (Fase 2)
 
@@ -154,9 +157,15 @@ Categorias: `validation`, `not_found`, `permission_denied`, `unsupported`, `io`,
 - Áudio de alerta de timer: ao concluir, o backend persiste `completed`, inicia o som de fallback com `OccurrenceId` sintético derivado do `TimerId` e emite `timer://completed`; a UI mostra banner com ação "Parar alerta" (`timer_stop_alert`). O teste de som de alarme usa o mesmo padrão com `alarm_test_sound`/`alarm_stop_test_sound`.
 - Acessibilidade: landmarks, `aria-current`, `aria-modal`, `role="alertdialog"` no alarme ativo, `role="alert"`/`role="status"` para erros e avisos, labels explícitos, foco visível e respeito a `prefers-reduced-motion`. Detalhes em `docs/UI.md`.
 
-## Próximos passos técnicos (Fase 7)
+## Backup e dados (Fase 7)
 
-1. Implementar exportação/importação de dados (backup JSON versionado com validação e confirmação) e comandos/UI correspondentes.
-2. Adicionar E2E (`tauri-driver`/Playwright) e roteiro de testes manuais em hardware real (bandeja, autostart, áudio, wake/suspensão, XDG/systemd e Windows).
-3. Medir ciclo de vida e consumo de CPU/memória em repouso e com alarme/timer ativos; documentar orçamento e resultados.
-4. Preparar instaladores/ícones/metadados (NSIS, AppImage/deb, PKGBUILD), changelog e release 1.0.0 com workflow de release.
+- `klok-application::backup` define o documento JSON versionado (`format: "klok-backup"`, `version: 1`), valida e reconstrói entidades via `Alarm::restore`/`MediaFile::restore`/`Playlist::restore`, valida settings com `klok_application::settings::validate_setting`, limpa `soundId` órfão e orquestra exportação/importação.
+- `BackupRepository::replace_all` (implementado por `SqliteBackupRepository`) substitui alarmes, mídia, playlists e settings em uma única transação com rollback em falha de FK.
+- O shell Tauri expõe `backup_export`, `backup_preview` e `backup_import` (limite de 32 MiB, locks, parada de alarmes tocando, reaplicação de volume master/close-to-tray e reconciliação). A UI em **Ajustes → Backup e dados** usa diálogos nativos, mostra preview e exige confirmação antes de substituir dados.
+- Áudio original, timers, cronômetro e ocorrências não entram no backup; a restauração é substituição total, não merge.
+
+## Próximos passos técnicos (pós-1.0.0)
+
+1. Publicar a tag `v1.0.0` e validar os artefatos do workflow de release em máquinas limpas (`docs/RELEASE.md`, `docs/MANUAL_TEST_CHECKLIST.md`), incluindo assinatura de código em release futura.
+2. Executar e arquivar a matriz física em Windows 11 e Linux (áudio real, bandeja/autostart, wake/suspensão) e o smoke de desempenho de 5 min.
+3. Fase 8 (Android): depende de Android SDK/NDK, `adb`/`sdkmanager`, JDK configurado e targets Rust Android — indisponíveis neste ambiente; ver `apps/android/README.md` e `docs/ROADMAP.md`.

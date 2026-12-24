@@ -1,6 +1,6 @@
-# Klok Android (fase futura)
+# Klok Android (fase futura — bloqueada neste ambiente)
 
-Este diretório será criado na Fase 8, depois do release desktop estável.
+Este diretório será criado na Fase 8, depois do release desktop estável. **Bloqueio atual:** a máquina de desenvolvimento não possui Android SDK/NDK, `adb`/`sdkmanager`, Gradle, `JAVA_HOME` configurado nem `rustup` com targets Android; apenas o `java` do sistema está instalado. Sem essas ferramentas o build/teste Android não pode ser gerado nem validado.
 
 Escopo previsto:
 

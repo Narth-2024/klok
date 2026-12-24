@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 
 export interface ApiError {
   code: string;
@@ -223,6 +223,26 @@ export interface TimerCompletedPayload {
   audio: AudioStateDto;
 }
 
+export interface BackupSummaryDto {
+  exportedAt: string;
+  appVersion: string;
+  alarms: number;
+  media: number;
+  playlists: number;
+  settings: number;
+}
+
+export interface BackupExportDto {
+  path: string;
+  summary: BackupSummaryDto;
+}
+
+export interface BackupImportDto {
+  path: string;
+  summary: BackupSummaryDto;
+  scheduler: SchedulerReportDto;
+}
+
 export const DEFAULT_SETTINGS: SettingsMap = {
   "clock.showSeconds": true,
   "clock.showDate": true,
@@ -330,6 +350,14 @@ export const setAutostart = (enabled: boolean) =>
 export const reconcileScheduler = () => invoke<SchedulerReportDto>("scheduler_reconcile");
 export const hideWindow = () => invoke<void>("window_hide");
 
+// Backup / export / import
+export const exportBackup = (path: string) =>
+  invoke<BackupExportDto>("backup_export", { path });
+export const previewBackup = (path: string) =>
+  invoke<BackupSummaryDto>("backup_preview", { path });
+export const importBackup = (path: string) =>
+  invoke<BackupImportDto>("backup_import", { path });
+
 // Events
 export type AlarmEventPayload = string;
 
@@ -390,6 +418,26 @@ export async function pickAudioFile(title = "Selecionar arquivo de áudio"): Pro
     multiple: false,
     directory: false,
     filters: [{ name: "Áudio", extensions: ["wav", "mp3", "flac", "ogg"] }],
+  });
+  return typeof selected === "string" ? selected : null;
+}
+
+export async function pickBackupSavePath(): Promise<string | null> {
+  const today = new Date().toISOString().slice(0, 10);
+  const selected = await saveDialog({
+    title: "Exportar backup do Klok",
+    defaultPath: `klok-backup-${today}.json`,
+    filters: [{ name: "Backup do Klok", extensions: ["json"] }],
+  });
+  return typeof selected === "string" ? selected : null;
+}
+
+export async function pickBackupFile(): Promise<string | null> {
+  const selected = await openDialog({
+    title: "Selecionar backup do Klok",
+    multiple: false,
+    directory: false,
+    filters: [{ name: "Backup do Klok", extensions: ["json"] }],
   });
   return typeof selected === "string" ? selected : null;
 }

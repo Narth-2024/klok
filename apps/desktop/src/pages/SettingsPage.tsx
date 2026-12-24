@@ -11,12 +11,18 @@ import {
 } from "../components/Ui";
 import {
   errorMessage,
+  exportBackup,
+  importBackup,
+  pickBackupFile,
+  pickBackupSavePath,
+  previewBackup,
   reconcileScheduler,
   setAutostart,
   setSetting,
   settingsBool,
   settingsNumber,
   type AudioDeviceDto,
+  type BackupSummaryDto,
   type PlatformStatusDto,
   type SchedulerReportDto,
   type SettingsMap,
@@ -36,6 +42,7 @@ interface SettingsPageProps {
   onSettingsChanged: (settings: SettingsMap) => void;
   onPlatformChanged: (status: PlatformStatusDto) => void;
   onReloadDevices: () => Promise<void>;
+  onImported: () => Promise<void>;
 }
 
 export function SettingsPage({
@@ -51,12 +58,16 @@ export function SettingsPage({
   onSettingsChanged,
   onPlatformChanged,
   onReloadDevices,
+  onImported,
 }: SettingsPageProps) {
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [reconciling, setReconciling] = useState(false);
   const [report, setReport] = useState<SchedulerReportDto | null>(null);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [importPath, setImportPath] = useState<string | null>(null);
+  const [importPreview, setImportPreview] = useState<BackupSummaryDto | null>(null);
 
   const showSeconds = settingsBool(settings, "clock.showSeconds", true);
   const showDate = settingsBool(settings, "clock.showDate", true);
@@ -114,6 +125,71 @@ export function SettingsPage({
       setActionError(errorMessage(caught));
     } finally {
       setReconciling(false);
+    }
+  };
+
+  const handleExportBackup = async () => {
+    setActionError(null);
+    setNotice(null);
+    const path = await pickBackupSavePath();
+    if (!path) return;
+    setBackupBusy(true);
+    try {
+      const result = await exportBackup(path);
+      setNotice(
+        `Backup exportado em ${result.path}: ${result.summary.alarms} alarme(s), ${result.summary.media} mídia(s), ${result.summary.playlists} playlist(s) e ${result.summary.settings} ajuste(s).`,
+      );
+    } catch (caught) {
+      setActionError(errorMessage(caught));
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const handleSelectImport = async () => {
+    setActionError(null);
+    setNotice(null);
+    const path = await pickBackupFile();
+    if (!path) return;
+    setBackupBusy(true);
+    try {
+      const summary = await previewBackup(path);
+      setImportPath(path);
+      setImportPreview(summary);
+    } catch (caught) {
+      setImportPath(null);
+      setImportPreview(null);
+      setActionError(errorMessage(caught));
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const cancelImport = () => {
+    setImportPath(null);
+    setImportPreview(null);
+  };
+
+  const confirmImport = async () => {
+    if (!importPath) return;
+    setActionError(null);
+    setNotice(null);
+    setBackupBusy(true);
+    try {
+      const result = await importBackup(importPath);
+      setImportPath(null);
+      setImportPreview(null);
+      await onImported();
+      const failures = result.scheduler.failures;
+      setNotice(
+        failures.length > 0
+          ? `Backup importado (${result.summary.alarms} alarme(s), ${result.summary.media} mídia(s), ${result.summary.playlists} playlist(s)), mas a reconciliação reportou ${failures.length} falha(s): ${failures.join("; ")}`
+          : `Backup importado: ${result.summary.alarms} alarme(s), ${result.summary.media} mídia(s), ${result.summary.playlists} playlist(s) e ${result.summary.settings} ajuste(s); ${result.scheduler.scheduled} alarme(s) reagendado(s).`,
+      );
+    } catch (caught) {
+      setActionError(errorMessage(caught));
+    } finally {
+      setBackupBusy(false);
     }
   };
 
@@ -344,6 +420,77 @@ export function SettingsPage({
               Limite de timers em preparação, execução ou pausa. Timers concluídos não contam.
             </span>
           </div>
+        </section>
+
+        <section className="panel settings-panel" aria-label="Backup e dados">
+          <header className="panel__top">
+            <div>
+              <span className="eyebrow">Backup e dados</span>
+              <h2>Exportar e importar</h2>
+            </div>
+            <Icon name="download" />
+          </header>
+
+          <p className="muted">
+            O arquivo JSON versionado inclui alarmes, referências da biblioteca, playlists e
+            ajustes. Os arquivos de áudio originais não são copiados e timers em andamento não
+            fazem parte do backup.
+          </p>
+
+          <div className="backup-actions">
+            <Button
+              variant="secondary"
+              icon="download"
+              disabled={backupBusy}
+              onClick={() => void handleExportBackup()}
+            >
+              {backupBusy ? "Aguarde…" : "Exportar backup…"}
+            </Button>
+            <Button
+              variant="secondary"
+              icon="upload"
+              disabled={backupBusy}
+              onClick={() => void handleSelectImport()}
+            >
+              Importar backup…
+            </Button>
+          </div>
+
+          {importPath && importPreview ? (
+            <div className="backup-confirm" role="alertdialog" aria-label="Confirmar importação">
+              <strong>Confirmar importação?</strong>
+              <p>
+                O arquivo <span className="mono">{importPath}</span> substituirá todos os
+                alarmes, referências da biblioteca, playlists e ajustes atuais.
+              </p>
+              <ul className="check-list">
+                <li>{importPreview.alarms} alarme(s)</li>
+                <li>{importPreview.media} referência(s) de mídia</li>
+                <li>{importPreview.playlists} playlist(s)</li>
+                <li>{importPreview.settings} ajuste(s)</li>
+              </ul>
+              <p className="hint-text">
+                Exportado em {importPreview.exportedAt} pelo Klok {importPreview.appVersion}.
+              </p>
+              <div className="backup-actions">
+                <Button
+                  variant="primary"
+                  icon="upload"
+                  disabled={backupBusy}
+                  onClick={() => void confirmImport()}
+                >
+                  {backupBusy ? "Importando…" : "Confirmar importação"}
+                </Button>
+                <Button variant="ghost" disabled={backupBusy} onClick={cancelImport}>
+                  Cancelar
+                </Button>
+              </div>
+            </div>
+          ) : null}
+
+          <p className="hint-text">
+            Arquivos de backup são lidos e gravados somente no caminho escolhido por você.
+          </p>
         </section>
 
         <section className="panel settings-panel" aria-label="Plataforma e diagnóstico">

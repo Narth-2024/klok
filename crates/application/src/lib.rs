@@ -8,12 +8,14 @@
 pub mod alarm;
 pub mod app_error;
 pub mod audio;
+pub mod backup;
 pub mod clock;
 pub mod media;
 pub mod playlist;
 pub mod ports;
 pub mod ring;
 pub mod scheduler;
+pub mod settings;
 pub mod testing;
 
 pub use alarm::{FireOccurrence, FireOutcome, ScheduleNextOccurrence};
@@ -23,6 +25,7 @@ pub use audio::{
     AlarmStopOutcome, AlarmStopStatus, AudioEngine, AudioStateSnapshot, FallbackReason,
     PreviewMedia, PreviewState,
 };
+pub use backup::{BackupContent, BackupDocument, BackupService, BackupSummary};
 pub use media::{RefreshMediaAvailability, RelinkMedia, ScanMediaLibrary, SearchMedia};
 pub use playlist::PlaylistService;
 pub use ring::{RingOccurrence, RingOutcome};

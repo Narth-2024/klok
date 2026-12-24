@@ -14,6 +14,7 @@ import type {
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn(),
   openDialog: vi.fn(),
+  saveDialog: vi.fn(),
   listeners: new Map<string, Set<(event: { payload: unknown }) => void>>(),
 }));
 
@@ -33,7 +34,10 @@ vi.mock("@tauri-apps/api/event", () => ({
     },
   ),
 }));
-vi.mock("@tauri-apps/plugin-dialog", () => ({ open: mocks.openDialog }));
+vi.mock("@tauri-apps/plugin-dialog", () => ({
+  open: mocks.openDialog,
+  save: mocks.saveDialog,
+}));
 
 import { App } from "./App";
 
@@ -204,6 +208,7 @@ async function renderBooted(options: { withActiveAlarm?: boolean } = {}) {
 beforeEach(() => {
   mocks.invoke.mockReset();
   mocks.openDialog.mockReset().mockResolvedValue(null);
+  mocks.saveDialog.mockReset().mockResolvedValue(null);
   mocks.listeners.clear();
 });
 
@@ -344,6 +349,88 @@ describe("App shell", () => {
       }),
     );
     await waitFor(() => expect(screen.queryByText("Timer concluído.")).not.toBeInTheDocument());
+  });
+
+  it("exports and imports a backup from settings with confirmation", async () => {
+    await renderBooted();
+    const nav = screen.getByRole("navigation", { name: "Seções do Klok" });
+    fireEvent.click(within(nav).getByRole("button", { name: "Ajustes" }));
+
+    const summary = {
+      exportedAt: "2026-12-23T12:00:00.000Z",
+      appVersion: "1.0.0",
+      alarms: 1,
+      media: 0,
+      playlists: 0,
+      settings: 8,
+    };
+    const original = mocks.invoke.getMockImplementation();
+    mocks.invoke.mockImplementation(async (command: string, args?: Record<string, unknown>) => {
+      switch (command) {
+        case "backup_export":
+          return { path: args?.path, summary };
+        case "backup_preview":
+          return summary;
+        case "backup_import":
+          return {
+            path: args?.path,
+            summary,
+            scheduler: { now: null, scheduled: 1, cancelled: 0, due: 0, failures: [] },
+          };
+        default:
+          return original?.(command, args);
+      }
+    });
+
+    mocks.saveDialog.mockResolvedValueOnce("/tmp/klok-backup.json");
+    fireEvent.click(await screen.findByRole("button", { name: "Exportar backup…" }));
+    await waitFor(() =>
+      expect(mocks.invoke).toHaveBeenCalledWith("backup_export", { path: "/tmp/klok-backup.json" }),
+    );
+    expect(await screen.findByText(/Backup exportado em \/tmp\/klok-backup\.json/)).toBeInTheDocument();
+
+    mocks.openDialog.mockResolvedValueOnce("/tmp/import.json");
+    fireEvent.click(screen.getByRole("button", { name: "Importar backup…" }));
+    const confirm = await screen.findByRole("alertdialog", { name: "Confirmar importação" });
+    expect(within(confirm).getByText(/substituirá todos os/)).toBeInTheDocument();
+    expect(mocks.invoke).not.toHaveBeenCalledWith("backup_import", { path: "/tmp/import.json" });
+
+    fireEvent.click(within(confirm).getByRole("button", { name: "Confirmar importação" }));
+    await waitFor(() =>
+      expect(mocks.invoke).toHaveBeenCalledWith("backup_import", { path: "/tmp/import.json" }),
+    );
+    expect(await screen.findByText(/Backup importado:/)).toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog", { name: "Confirmar importação" })).not.toBeInTheDocument();
+  });
+
+  it("cancels backup import without importing", async () => {
+    await renderBooted();
+    const nav = screen.getByRole("navigation", { name: "Seções do Klok" });
+    fireEvent.click(within(nav).getByRole("button", { name: "Ajustes" }));
+
+    const original = mocks.invoke.getMockImplementation();
+    mocks.invoke.mockImplementation(async (command: string, args?: Record<string, unknown>) => {
+      if (command === "backup_preview") {
+        return {
+          exportedAt: "2026-12-23T12:00:00.000Z",
+          appVersion: "1.0.0",
+          alarms: 2,
+          media: 1,
+          playlists: 1,
+          settings: 3,
+        };
+      }
+      return original?.(command, args);
+    });
+
+    mocks.openDialog.mockResolvedValueOnce("/tmp/import.json");
+    fireEvent.click(await screen.findByRole("button", { name: "Importar backup…" }));
+    const confirm = await screen.findByRole("alertdialog", { name: "Confirmar importação" });
+    fireEvent.click(within(confirm).getByRole("button", { name: "Cancelar" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("alertdialog", { name: "Confirmar importação" })).not.toBeInTheDocument(),
+    );
+    expect(mocks.invoke).not.toHaveBeenCalledWith("backup_import", expect.anything());
   });
 
   it("surfaces backend alarm errors as a dismissible toast", async () => {

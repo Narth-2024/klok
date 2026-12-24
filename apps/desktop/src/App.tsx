@@ -198,7 +198,9 @@ export function App() {
   }, [refreshAll]);
 
   useEffect(() => {
-    const tick = window.setInterval(() => setNow(new Date()), 250);
+    // One update per second is enough for the clock; 4 Hz re-rendered the whole
+    // tree and kept WebKitGTK noticeably busier while idle.
+    const tick = window.setInterval(() => setNow(new Date()), 1000);
     return () => window.clearInterval(tick);
   }, []);
 
@@ -480,6 +482,7 @@ export function App() {
               onSettingsChanged={handleSettingsChanged}
               onPlatformChanged={handlePlatformChanged}
               onReloadDevices={refreshDevices}
+              onImported={refreshAll}
             />
           )}
         </main>

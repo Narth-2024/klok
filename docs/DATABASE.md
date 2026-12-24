@@ -1,6 +1,6 @@
 # Banco de dados
 
-> **Status:** implementado nas Fases 2 e 3. As migrations ficam em `migrations/` e são embutidas no binário via `sqlx::migrate!`; o SQL canônico é `migrations/0001_core_schema.sql` (tabelas), `0002_query_indexes.sql` (índices) e `0003_media_scan_metadata.sql` (campos de scan incremental e índice único de caminho canônico). O banco ainda não está ligado à UI/Tauri.
+> **Status:** implementado nas Fases 2 e 3 e integrado ao shell Tauri/UI desde a Fase 6. As migrations ficam em `migrations/` e são embutidas no binário via `sqlx::migrate!`; o SQL canônico é `migrations/0001_core_schema.sql` (tabelas), `0002_query_indexes.sql` (índices) e `0003_media_scan_metadata.sql` (campos de scan incremental e índice único de caminho canônico). A Fase 7 adiciona exportação/importação de backup sem criar nova migration.
 
 ## Entidades
 
@@ -51,3 +51,12 @@
 - Arquivo de banco corrompido retorna `AppError::DatabaseCorrupted` sem panic; o chamador pode exibir erro, restaurar backup ou recriar o banco.
 - Upgrade de schema preservando dados, rollback transacional, cascata de FK, reabertura e corrupção são cobertos em `tests/integration/tests/phase2_persistence.rs` e no upgrade v2→v3 em `tests/integration/tests/phase3_media_library.rs`.
 - Após aplicar migrations, `SqliteDatabase` consulta `PRAGMA schema_version` para forçar o driver SQLite/SQLx a atualizar metadados de colunas em cache antes da primeira consulta `SELECT *`.
+
+## Backup e restauração (Fase 7)
+
+- O backup é um **arquivo JSON fora do banco** (`format: "klok-backup"`, `version: 1`) com `exportedAt`, `appVersion`, `alarms`, `media`, `playlists` e `settings`. Ele não contém bytes de áudio, caminhos de banco, timers, ocorrências nem cronômetro.
+- A exportação lê o banco via repositórios (`AlarmRepository`, `MediaRepository`, `PlaylistRepository`, `SettingsRepository`) e filtra chaves de settings legadas/desconhecidas para manter o arquivo importável.
+- A importação valida e reconstrói as entidades de domínio **antes** de tocar no banco: IDs únicos, caminho canônico único, recorrência/timers/valores dentro dos limites, referências de playlist existentes, `soundId` inexistente limpo para `None` e settings validados por `klok_application::settings::validate_setting`.
+- `SqliteBackupRepository::replace_all` executa a substituição em **uma única transação**: limpa `playlists` → `alarms` → `media_files` → `app_settings` e reinsere na ordem segura de FK (`media_files` → `alarms`/`alarm_days` → `playlists`/`playlist_items` → `app_settings`). Qualquer falha (por exemplo FK de playlist) reverte tudo, preservando os dados anteriores.
+- A UI mostra um preview/resumo e exige confirmação (`role="alertdialog"`) antes de substituir os dados; após importar, o backend para alarmes tocando, reaplica volume master/close-to-tray, reconcilia o scheduler e emite `scheduler://reconciled`.
+- Cobertura em `tests/integration/tests/phase7_backup.rs` (round-trip, rejeição de casos inválidos sem alteração, limpeza de som órfão, rollback transacional e exclusão de dados transitórios).

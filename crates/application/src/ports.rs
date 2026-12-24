@@ -11,6 +11,7 @@ use klok_domain::{
 use serde_json::Value;
 
 use crate::AppError;
+use crate::backup::BackupContent;
 
 /// Port for reading civil and absolute time.
 ///
@@ -365,4 +366,14 @@ pub struct AvailabilityReport {
     pub missing: usize,
     pub unreadable: usize,
     pub changed: usize,
+}
+
+/// Port for atomically replacing all backed-up entities during an import.
+///
+/// Implementations must validate nothing (the application layer already did)
+/// and apply the whole replacement in one transaction so a failed import never
+/// leaves the database partially overwritten.
+#[async_trait]
+pub trait BackupRepository: Send + Sync {
+    async fn replace_all(&self, content: &BackupContent) -> Result<(), AppError>;
 }

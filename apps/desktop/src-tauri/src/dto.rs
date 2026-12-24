@@ -5,8 +5,8 @@ use klok_application::ports::{
     AudioOutputDevice, AvailabilityReport, ScanProgress, ScanSummary, TimerSnapshot,
 };
 use klok_application::{
-    ActiveAlarmState, AppError, AudioStateSnapshot, FallbackReason, PreviewState, ReconcileReport,
-    SchedulerCapabilities,
+    ActiveAlarmState, AppError, AudioStateSnapshot, BackupSummary, FallbackReason, PreviewState,
+    ReconcileReport, SchedulerCapabilities,
 };
 use klok_domain::{
     Alarm, AlarmOccurrence, MediaAvailability, MediaFile, OccurrenceStatus, Playlist, Recurrence,
@@ -39,7 +39,7 @@ impl ApiError {
 impl From<AppError> for ApiError {
     fn from(error: AppError) -> Self {
         let (code, category) = match &error {
-            AppError::Domain(_) => ("validation", "validation"),
+            AppError::Domain(_) | AppError::Validation(_) => ("validation", "validation"),
             AppError::OccurrenceNotFound(_) | AppError::AlarmNotFound(_) => {
                 ("not_found", "not_found")
             }
@@ -642,6 +642,45 @@ impl From<ReconcileReport> for SchedulerReportDto {
             failures: report.failures,
         }
     }
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupSummaryDto {
+    pub exported_at: String,
+    pub app_version: String,
+    pub alarms: usize,
+    pub media: usize,
+    pub playlists: usize,
+    pub settings: usize,
+}
+
+impl From<BackupSummary> for BackupSummaryDto {
+    fn from(summary: BackupSummary) -> Self {
+        Self {
+            exported_at: rfc3339(summary.exported_at),
+            app_version: summary.app_version,
+            alarms: summary.alarms,
+            media: summary.media,
+            playlists: summary.playlists,
+            settings: summary.settings,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupExportDto {
+    pub path: String,
+    pub summary: BackupSummaryDto,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupImportDto {
+    pub path: String,
+    pub summary: BackupSummaryDto,
+    pub scheduler: SchedulerReportDto,
 }
 
 pub type SettingsMap = BTreeMap<String, Value>;

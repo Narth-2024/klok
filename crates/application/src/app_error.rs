@@ -6,6 +6,9 @@ pub enum AppError {
     #[error(transparent)]
     Domain(#[from] DomainError),
 
+    #[error("{0}")]
+    Validation(String),
+
     #[error("occurrence not found: {0}")]
     OccurrenceNotFound(OccurrenceId),
 
