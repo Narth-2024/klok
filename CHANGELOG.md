@@ -23,6 +23,7 @@ Primeiro release estável para desktop (Linux x86_64 e Windows 11 x64).
 - **Foco no editor de alarmes:** o modal instalava o listener de teclado/foco a cada renderização do pai; com o relógio atualizando a cada 1 s, o foco era roubado de inputs e selects enquanto o usuário digitava ou escolhia uma opção. O efeito agora roda apenas na montagem e usa a referência mais recente de `onClose`.
 - **Confirmação de exclusão de alarme:** substituído o `window.confirm` nativo (que não bloqueava a exclusão no WebView) por um `alertdialog` interno com “Cancelar” e “Excluir alarme”; a exclusão só é enviada ao backend após a confirmação explícita.
 - **Som de alerta do timer/fallback:** o WAV embutido passou a ser um chime estéreo de 2,6 s em 44,1 kHz (arpejo em ré maior, decaimento suave, reverb curto e loop sem cliques), gerado por `scripts/generate-fallback-sound.py`, substituindo o tom anterior de 22,05 kHz.
+- **Aviso de timer concluído:** o banner global agora é sincronizado com todas as ações da página de timers — parar alerta, excluir, cancelar, reiniciar ou iniciar — e cada timer concluído é rastreado individualmente na fila de avisos. No backend, `timer_stop_alert` também encerra o estado `completed` do timer, evitando que o aviso e o botão “Parar alerta” permaneçam ativos após o silenciamento.
 
 ### Alterado
 

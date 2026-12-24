@@ -100,7 +100,7 @@ export function App() {
 
   const [toastError, setToastError] = useState<string | null>(null);
   const [timerRefresh, setTimerRefresh] = useState(0);
-  const [timerAlert, setTimerAlert] = useState<{ timerId: string } | null>(null);
+  const [timerAlerts, setTimerAlerts] = useState<string[]>([]);
   const [stoppingAlert, setStoppingAlert] = useState(false);
 
   const [createRequested, setCreateRequested] = useState(0);
@@ -236,7 +236,9 @@ export function App() {
           void refreshAlarms();
         }),
         onTimerCompleted((payload) => {
-          setTimerAlert({ timerId: payload.timerId });
+          setTimerAlerts((ids) =>
+            ids.includes(payload.timerId) ? ids : [...ids, payload.timerId],
+          );
           setAudio(payload.audio);
           setTimerRefresh((value) => value + 1);
         }),
@@ -307,12 +309,18 @@ export function App() {
     }
   }, []);
 
+  const clearTimerAlert = useCallback((timerId: string) => {
+    setTimerAlerts((ids) => ids.filter((id) => id !== timerId));
+  }, []);
+
+  const timerAlertId = timerAlerts[0] ?? null;
+
   const handleStopTimerAlert = useCallback(async () => {
-    if (!timerAlert) return;
+    if (!timerAlertId) return;
     setStoppingAlert(true);
     try {
-      await stopTimerAlert(timerAlert.timerId);
-      setTimerAlert(null);
+      await stopTimerAlert(timerAlertId);
+      clearTimerAlert(timerAlertId);
       setTimerRefresh((value) => value + 1);
       await refreshAudio();
     } catch (caught) {
@@ -320,7 +328,7 @@ export function App() {
     } finally {
       setStoppingAlert(false);
     }
-  }, [refreshAudio, timerAlert]);
+  }, [clearTimerAlert, refreshAudio, timerAlertId]);
 
   const handleSettingsChanged = useCallback((updated: SettingsMap) => {
     setSettings(updated);
@@ -417,9 +425,9 @@ export function App() {
         </header>
 
         <main id="main-content" className="main" tabIndex={-1}>
-          {timerAlert ? (
+          {timerAlertId ? (
             <TimerAlertBanner
-              timerId={timerAlert.timerId}
+              timerId={timerAlertId}
               busy={stoppingAlert}
               onStop={() => void handleStopTimerAlert()}
             />
@@ -454,7 +462,11 @@ export function App() {
               }}
             />
           ) : page === "timer" ? (
-            <TimerPage refreshSignal={timerRefresh} maxActive={maxActive} />
+            <TimerPage
+              refreshSignal={timerRefresh}
+              maxActive={maxActive}
+              onAlertCleared={clearTimerAlert}
+            />
           ) : page === "stopwatch" ? (
             <StopwatchPage />
           ) : page === "library" ? (

@@ -854,11 +854,16 @@ pub async fn timer_restart(state: State<'_, AppState>, id: String) -> ApiResult<
 pub async fn timer_stop_alert(state: State<'_, AppState>, id: String) -> ApiResult<TimerDto> {
     let timer_id = parse_timer_id(&id)?;
     let _guard = state.timer_lock.lock().await;
-    let snapshot = load_timer(state.inner(), timer_id).await?;
+    let mut snapshot = load_timer(state.inner(), timer_id).await?;
     state
         .audio_engine
         .stop_alarm(timer_occurrence(timer_id))
         .await?;
+    if snapshot.state == TimerState::Completed {
+        snapshot.state = TimerState::Cancelled;
+        snapshot.updated_at = state.clock.now_utc();
+        state.timers.save(&snapshot).await?;
+    }
     timer_dto(state.inner(), &snapshot).await
 }
 

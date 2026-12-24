@@ -27,6 +27,7 @@ import { formatDuration } from "../lib/format";
 interface TimerPageProps {
   refreshSignal: number;
   maxActive: number;
+  onAlertCleared: (timerId: string) => void;
 }
 
 const STATE_LABEL: Record<TimerDto["state"], string> = {
@@ -44,7 +45,7 @@ const PRESETS = [
   { label: "25 min", ms: 25 * 60_000 },
 ];
 
-export function TimerPage({ refreshSignal, maxActive }: TimerPageProps) {
+export function TimerPage({ refreshSignal, maxActive, onAlertCleared }: TimerPageProps) {
   const [timers, setTimers] = useState<TimerDto[]>([]);
   const [syncedAt, setSyncedAt] = useState(() => Date.now());
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -124,11 +125,16 @@ export function TimerPage({ refreshSignal, maxActive }: TimerPageProps) {
     return Math.max(0, timer.remainingMs - elapsed);
   };
 
-  const run = async (id: string, action: () => Promise<unknown>) => {
+  const run = async (
+    id: string,
+    action: () => Promise<unknown>,
+    options: { clearsAlert?: boolean } = {},
+  ) => {
     setActionError(null);
     setBusyId(id);
     try {
       await action();
+      if (options.clearsAlert) onAlertCleared(id);
       await load();
     } catch (caught) {
       setActionError(errorMessage(caught));
@@ -306,7 +312,11 @@ export function TimerPage({ refreshSignal, maxActive }: TimerPageProps) {
                           variant="primary"
                           icon="play"
                           disabled={busy}
-                          onClick={() => void run(timer.id, () => startTimer(timer.id))}
+                          onClick={() =>
+                            void run(timer.id, () => startTimer(timer.id), {
+                              clearsAlert: true,
+                            })
+                          }
                         >
                           Iniciar
                         </Button>
@@ -325,7 +335,11 @@ export function TimerPage({ refreshSignal, maxActive }: TimerPageProps) {
                             variant="ghost"
                             icon="stop"
                             disabled={busy}
-                            onClick={() => void run(timer.id, () => cancelTimer(timer.id))}
+                            onClick={() =>
+                              void run(timer.id, () => cancelTimer(timer.id), {
+                                clearsAlert: true,
+                              })
+                            }
                           >
                             Cancelar
                           </Button>
@@ -345,7 +359,11 @@ export function TimerPage({ refreshSignal, maxActive }: TimerPageProps) {
                             variant="ghost"
                             icon="refresh"
                             disabled={busy}
-                            onClick={() => void run(timer.id, () => restartTimer(timer.id))}
+                            onClick={() =>
+                              void run(timer.id, () => restartTimer(timer.id), {
+                                clearsAlert: true,
+                              })
+                            }
                           >
                             Reiniciar
                           </Button>
@@ -353,7 +371,11 @@ export function TimerPage({ refreshSignal, maxActive }: TimerPageProps) {
                             variant="ghost"
                             icon="stop"
                             disabled={busy}
-                            onClick={() => void run(timer.id, () => cancelTimer(timer.id))}
+                            onClick={() =>
+                              void run(timer.id, () => cancelTimer(timer.id), {
+                                clearsAlert: true,
+                              })
+                            }
                           >
                             Cancelar
                           </Button>
@@ -365,7 +387,11 @@ export function TimerPage({ refreshSignal, maxActive }: TimerPageProps) {
                             variant="primary"
                             icon="stop"
                             disabled={busy}
-                            onClick={() => void run(timer.id, () => stopTimerAlert(timer.id))}
+                            onClick={() =>
+                              void run(timer.id, () => stopTimerAlert(timer.id), {
+                                clearsAlert: true,
+                              })
+                            }
                           >
                             Parar alerta
                           </Button>
@@ -373,7 +399,11 @@ export function TimerPage({ refreshSignal, maxActive }: TimerPageProps) {
                             variant="ghost"
                             icon="refresh"
                             disabled={busy}
-                            onClick={() => void run(timer.id, () => restartTimer(timer.id))}
+                            onClick={() =>
+                              void run(timer.id, () => restartTimer(timer.id), {
+                                clearsAlert: true,
+                              })
+                            }
                           >
                             Reiniciar
                           </Button>
@@ -384,7 +414,11 @@ export function TimerPage({ refreshSignal, maxActive }: TimerPageProps) {
                         icon="trash"
                         variant="danger"
                         disabled={busy}
-                        onClick={() => void run(timer.id, () => deleteTimer(timer.id))}
+                        onClick={() =>
+                          void run(timer.id, () => deleteTimer(timer.id), {
+                            clearsAlert: true,
+                          })
+                        }
                       />
                     </div>
                   </div>

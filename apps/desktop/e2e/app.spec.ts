@@ -180,7 +180,9 @@ test("filters and previews the local library, imports files and edits playlists"
   await expect(playlistCard.getByText("Sino da manhã")).toBeVisible();
 });
 
-test("creates a timer, handles completion events and stops the alert", async ({ page }) => {
+test("creates a timer, handles completion events and clears the alert on stop or delete", async ({
+  page,
+}) => {
   await waitForAppListeners(page);
   await openSection(page, "Timer");
   await page.getByRole("button", { name: "1 min", exact: true }).click();
@@ -196,13 +198,42 @@ test("creates a timer, handles completion events and stops the alert", async ({ 
   await page.evaluate((timer) => window.__KLOK_E2E__.completeTimer(timer), id);
   const banner = page.getByRole("alert").filter({ hasText: "Timer concluído." });
   await expect(banner).toBeVisible();
-  await banner.getByRole("button", { name: "Parar alerta" }).click();
+  await timerCard.getByRole("button", { name: "Parar alerta" }).click();
   await expect(banner).toHaveCount(0);
   await expect(timerCard.getByText("Cancelado", { exact: true })).toBeVisible();
   await expect
     .poll(() =>
       page.evaluate(() =>
         window.__KLOK_E2E__.calls().some((call) => call.command === "timer_stop_alert"),
+      ),
+    )
+    .toBe(true);
+
+  await page.getByRole("button", { name: "1 min", exact: true }).click();
+  await page.getByRole("button", { name: "Criar e iniciar" }).click();
+  const runningCard = page.locator(".timer-card", { hasText: "Em execução" });
+  await expect(runningCard).toBeVisible();
+  const secondTimerId = await runningCard
+    .getByTestId(/^timer-remaining-/)
+    .getAttribute("data-testid");
+  expect(secondTimerId).toBeTruthy();
+  const secondId = secondTimerId!.replace("timer-remaining-", "");
+  const secondCard = page.locator(".timer-card", {
+    has: page.getByTestId(`timer-remaining-${secondId}`),
+  });
+  await page.evaluate((timer) => window.__KLOK_E2E__.completeTimer(timer), secondId);
+  await expect(banner).toBeVisible();
+  await secondCard.getByRole("button", { name: "Excluir timer" }).click();
+  await expect(banner).toHaveCount(0);
+  await expect(secondCard).toHaveCount(0);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (id) =>
+          window.__KLOK_E2E__.calls().some(
+            (call) => call.command === "timer_delete" && call.args.id === id,
+          ),
+        secondId,
       ),
     )
     .toBe(true);

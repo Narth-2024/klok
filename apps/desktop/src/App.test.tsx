@@ -138,15 +138,17 @@ function installBackend(options: { withActiveAlarm?: boolean } = {}) {
   let active: ActiveAlarmDto[] = options.withActiveAlarm ? [activeAlarm()] : [];
   let alarms: AlarmDto[] = [ALARM];
   let settings: SettingsMap = { ...SETTINGS };
-  const timer: TimerDto = {
-    id: "33333333-3333-4333-8333-333333333333",
-    durationMs: 60_000,
-    state: "completed",
-    remainingMs: 0,
-    startedAtUtc: null,
-    pausedAtUtc: null,
-    updatedAt: "2026-12-23T12:01:00.000Z",
-  };
+  let timers: TimerDto[] = [
+    {
+      id: "33333333-3333-4333-8333-333333333333",
+      durationMs: 60_000,
+      state: "completed",
+      remainingMs: 0,
+      startedAtUtc: null,
+      pausedAtUtc: null,
+      updatedAt: "2026-12-23T12:01:00.000Z",
+    },
+  ];
 
   mocks.invoke.mockImplementation(async (command: string, args?: Record<string, unknown>) => {
     switch (command) {
@@ -191,9 +193,20 @@ function installBackend(options: { withActiveAlarm?: boolean } = {}) {
       case "clock_get_current":
         return CLOCK;
       case "timers_list":
-        return [timer];
-      case "timer_stop_alert":
+        return timers.map((timer) => ({ ...timer }));
+      case "timer_stop_alert": {
+        const timer = timers.find((item) => item.id === args?.id);
+        if (!timer) {
+          throw { code: "not_found", category: "not_found", message: "timer não encontrado" };
+        }
+        if (timer.state === "completed") timer.state = "cancelled";
         return { ...timer };
+      }
+      case "timer_delete": {
+        const id = String(args?.id ?? "");
+        timers = timers.filter((timer) => timer.id !== id);
+        return true;
+      }
       case "stopwatch_get":
         return { state: "idle", elapsedMs: 0, currentLapMs: 0, lapsMs: [] };
       case "scheduler_reconcile":
@@ -387,6 +400,70 @@ describe("App shell", () => {
       }),
     );
     await waitFor(() => expect(screen.queryByText("Timer concluído.")).not.toBeInTheDocument());
+  });
+
+  it("clears the completion banner when stopping the alert from the timer page", async () => {
+    await renderBooted();
+    await waitFor(() =>
+      expect(mocks.listeners.get("timer://completed")?.size ?? 0).toBeGreaterThan(0),
+    );
+
+    act(() => {
+      for (const handler of mocks.listeners.get("timer://completed") ?? []) {
+        handler({
+          payload: {
+            timerId: "33333333-3333-4333-8333-333333333333",
+            audio: AUDIO_STATE,
+          },
+        });
+      }
+    });
+
+    const nav = screen.getByRole("navigation", { name: "Seções do Klok" });
+    fireEvent.click(within(nav).getByRole("button", { name: "Timer" }));
+
+    const list = await screen.findByRole("list", { name: "Timers" });
+    fireEvent.click(within(list).getByRole("button", { name: "Parar alerta" }));
+
+    await waitFor(() =>
+      expect(screen.queryByText("Timer concluído.")).not.toBeInTheDocument(),
+    );
+    expect(mocks.invoke).toHaveBeenCalledWith("timer_stop_alert", {
+      id: "33333333-3333-4333-8333-333333333333",
+    });
+    expect(await within(list).findByText("Cancelado", { exact: true })).toBeInTheDocument();
+  });
+
+  it("clears the completion banner when deleting the timer from the timer page", async () => {
+    await renderBooted();
+    await waitFor(() =>
+      expect(mocks.listeners.get("timer://completed")?.size ?? 0).toBeGreaterThan(0),
+    );
+
+    act(() => {
+      for (const handler of mocks.listeners.get("timer://completed") ?? []) {
+        handler({
+          payload: {
+            timerId: "33333333-3333-4333-8333-333333333333",
+            audio: AUDIO_STATE,
+          },
+        });
+      }
+    });
+
+    const nav = screen.getByRole("navigation", { name: "Seções do Klok" });
+    fireEvent.click(within(nav).getByRole("button", { name: "Timer" }));
+
+    const list = await screen.findByRole("list", { name: "Timers" });
+    fireEvent.click(within(list).getByRole("button", { name: "Excluir timer" }));
+
+    await waitFor(() =>
+      expect(screen.queryByText("Timer concluído.")).not.toBeInTheDocument(),
+    );
+    expect(mocks.invoke).toHaveBeenCalledWith("timer_delete", {
+      id: "33333333-3333-4333-8333-333333333333",
+    });
+    expect(await screen.findByText("Nenhum timer criado")).toBeInTheDocument();
   });
 
   it("exports and imports a backup from settings with confirmation", async () => {
