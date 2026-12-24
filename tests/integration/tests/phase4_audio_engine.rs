@@ -745,9 +745,9 @@ async fn rodio_decoder_confirms_wav_mp3_flac_ogg_and_embedded_fallback() {
     let fallback = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../crates/infrastructure/assets/fallback-alarm.wav");
     let info = probe_audio_file(&fallback).unwrap();
-    assert_eq!(info.channels, 1);
-    assert_eq!(info.sample_rate, 22_050);
-    assert!(info.total_duration_ms.is_some_and(|ms| ms >= 1_500));
+    assert_eq!(info.channels, 2);
+    assert_eq!(info.sample_rate, 44_100);
+    assert!(info.total_duration_ms.is_some_and(|ms| ms >= 2_500));
 
     // Corrupt, missing and non-file paths return typed errors.
     let directory = tempdir().unwrap();

@@ -289,6 +289,7 @@ export function Modal({
   children,
   size = "md",
   footer,
+  role = "dialog",
 }: {
   title: string;
   subtitle?: string;
@@ -296,21 +297,31 @@ export function Modal({
   children: ReactNode;
   size?: "sm" | "md" | "lg";
   footer?: ReactNode;
+  role?: "dialog" | "alertdialog";
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     dialogRef.current?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") onCloseRef.current();
     };
+    // Focus and keyboard listeners are installed once per mount. Depending on
+    // `onClose` re-ran this effect whenever the parent re-rendered (for
+    // example, on the 1 s clock tick), which pulled focus out of inputs and
+    // selects while the user was typing or choosing an option.
     window.addEventListener("keydown", onKeyDown);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
       previous?.focus?.();
     };
-  }, [onClose]);
+  }, []);
 
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {
@@ -318,7 +329,7 @@ export function Modal({
     }}>
       <div
         className={`modal modal--${size}`}
-        role="dialog"
+        role={role}
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}

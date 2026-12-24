@@ -27,7 +27,7 @@ A interface do Klok é uma SPA React + TypeScript + Vite executada no WebView do
 ## Fluxos principais
 
 - **Boot:** `App` carrega settings, alarmes, mídia, playlists, áudio, dispositivos, plataforma, alarmes ativos e relógio em paralelo; o relógio local atualiza a cada 1 s (reduzindo repinturas ociosas do WebView) e o snapshot do backend é renovado a cada 30 s para acompanhar mudanças de fuso/offset.
-- **Alarmes:** salvar/editar/excluir/ativar chama o comando correspondente e reconcilia no backend; a UI recarrega alarmes e mídia. O editor usa horário local + recorrência `once`/`weekly` + som da biblioteca (ou fallback embutido) + volume, fade-in e soneca.
+- **Alarmes:** salvar/editar/excluir/ativar chama o comando correspondente e reconcilia no backend; a UI recarrega alarmes e mídia. O editor usa horário local + recorrência `once`/`weekly` + som da biblioteca (ou fallback embutido) + volume, fade-in e soneca. Excluir abre um `role="alertdialog"` interno ("Cancelar" / "Excluir alarme"); o backend só é chamado após a confirmação explícita.
 - **Alarme ativo:** eventos `alarm://ringing` atualizam `alarms_active` e o áudio; o overlay mostra o primeiro alarme, permite soneca/desligar e volume por sessão, e exibe fila quando há mais de um. Falhas de áudio/decoder aparecem como aviso de fallback embutido.
 - **Timer:** a UI calcula o restante localmente entre sincronizações e consulta `timers_list` a cada segundo enquanto há timer em execução; a conclusão é detectada no backend e anunciada por `timer://completed`, exibindo banner com "Parar alerta" (`timer_stop_alert`).
 - **Cronômetro:** o backend mantém o cronômetro monotônico em memória; a UI interpola o tempo decorrido a cada 30 ms enquanto está em execução e renderiza voltas/parciais.
@@ -40,7 +40,7 @@ A interface do Klok é uma SPA React + TypeScript + Vite executada no WebView do
 - Tema monocromático escuro com tokens em `:root` (cores, raios, espaçamento, tipografia) e tipografia monoespaçada para tempos.
 - Layout com sidebar fixa em telas largas e faixa horizontal rolável em telas estreitas; grids colapsam em uma coluna em larguras menores.
 - Foco visível de alto contraste (`:focus-visible`), skip link para o conteúdo, `aria-current="page"` na navegação, labels em todos os campos, `role="switch"` nos toggles e `aria-label` nos ícones.
-- Modais usam `role="dialog"`, `aria-modal`, foco inicial no diálogo, fechamento por `Escape` e restauração de foco; overlay de alarme usa `role="alertdialog"`.
+- Modais usam `role="dialog"` (ou `role="alertdialog"` em confirmações destrutivas e no alarme ativo), `aria-modal`, foco inicial no diálogo, fechamento por `Escape` e restauração de foco. O efeito de foco/teclado roda apenas na montagem e lê `onClose` por ref, então re-renders do relógio (1 s) não roubam o foco de campos e selects.
 - Estados de carregamento (`role="status"`), vazio, erro recuperável (`role="alert"` + "Tentar novamente") e toast de erro do backend.
 - `prefers-reduced-motion` reduz animações e transições (validado no E2E; durações caem para 0,001 ms).
 - O layout mínimo de 720 px é verificado no E2E em viewport 760×620 sem overflow horizontal.

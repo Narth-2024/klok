@@ -136,6 +136,7 @@ function activeAlarm(): ActiveAlarmDto {
 
 function installBackend(options: { withActiveAlarm?: boolean } = {}) {
   let active: ActiveAlarmDto[] = options.withActiveAlarm ? [activeAlarm()] : [];
+  let alarms: AlarmDto[] = [ALARM];
   let settings: SettingsMap = { ...SETTINGS };
   const timer: TimerDto = {
     id: "33333333-3333-4333-8333-333333333333",
@@ -167,7 +168,12 @@ function installBackend(options: { withActiveAlarm?: boolean } = {}) {
       case "audio_list_devices":
         return [{ id: "default", name: "Alto-falantes internos", isDefault: true }];
       case "alarms_list":
-        return [ALARM];
+        return alarms;
+      case "alarm_delete": {
+        const id = String(args?.id ?? "");
+        alarms = alarms.filter((alarm) => alarm.id !== id);
+        return true;
+      }
       case "alarms_active":
         return active;
       case "alarm_dismiss":
@@ -265,6 +271,38 @@ describe("App shell", () => {
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Fechar" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("requires confirmation before deleting an alarm", async () => {
+    await renderBooted();
+    const nav = screen.getByRole("navigation", { name: "Seções do Klok" });
+    fireEvent.click(within(nav).getByRole("button", { name: "Alarmes" }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Excluir alarme" }));
+    const confirm = await screen.findByRole("alertdialog", { name: "Excluir alarme" });
+    expect(within(confirm).getByText(/Acordar/)).toBeInTheDocument();
+    expect(mocks.invoke).not.toHaveBeenCalledWith("alarm_delete", { id: ALARM.id });
+
+    fireEvent.click(within(confirm).getByRole("button", { name: "Cancelar" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("alertdialog", { name: "Excluir alarme" })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole("heading", { name: "Acordar" })).toBeInTheDocument();
+    expect(mocks.invoke).not.toHaveBeenCalledWith("alarm_delete", { id: ALARM.id });
+
+    fireEvent.click(screen.getByRole("button", { name: "Excluir alarme" }));
+    const confirmAgain = await screen.findByRole("alertdialog", { name: "Excluir alarme" });
+    fireEvent.click(within(confirmAgain).getByRole("button", { name: "Excluir alarme" }));
+
+    await waitFor(() =>
+      expect(mocks.invoke).toHaveBeenCalledWith("alarm_delete", { id: ALARM.id }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("alertdialog", { name: "Excluir alarme" })).not.toBeInTheDocument(),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("heading", { name: "Acordar" })).not.toBeInTheDocument(),
+    );
   });
 
   it("shows the active alarm overlay and dismisses it", async () => {

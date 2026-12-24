@@ -55,7 +55,18 @@ test("creates, toggles and deletes an alarm through the modal editor", async ({ 
 
   const dialog = page.getByRole("dialog", { name: "Novo alarme" });
   await expect(dialog).toBeVisible();
-  await dialog.getByLabel("Título (opcional)").fill("Reunião de equipe");
+  const titleInput = dialog.getByLabel("Título (opcional)");
+  await titleInput.fill("Reunião de equipe");
+  // The clock ticks every second; the editor must keep focus and values.
+  await page.waitForTimeout(1_200);
+  await expect(titleInput).toBeFocused();
+  await titleInput.press("End");
+  await titleInput.pressSequentially("!");
+  await expect(titleInput).toHaveValue("Reunião de equipe!");
+  await titleInput.fill("Reunião de equipe");
+  await dialog.getByLabel("Fade-in").selectOption({ label: "3 segundos" });
+  await page.waitForTimeout(1_100);
+  await expect(dialog.getByLabel("Fade-in")).toHaveValue("3000");
   await dialog.getByLabel("Horário").fill("08:45");
   await dialog.getByLabel("Soneca (minutos)").fill("12");
   await dialog.getByRole("button", { name: "Salvar alarme" }).click();
@@ -86,8 +97,22 @@ test("creates, toggles and deletes an alarm through the modal editor", async ({ 
     )
     .toBe(true);
 
-  page.once("dialog", (confirmation) => void confirmation.accept());
   await card.getByRole("button", { name: "Excluir alarme" }).click();
+  const confirm = page.getByRole("alertdialog", { name: "Excluir alarme" });
+  await expect(confirm).toBeVisible();
+  expect(
+    await page.evaluate(() =>
+      window.__KLOK_E2E__.calls().some((call) => call.command === "alarm_delete"),
+    ),
+  ).toBe(false);
+
+  await confirm.getByRole("button", { name: "Cancelar" }).click();
+  await expect(confirm).toBeHidden();
+  await expect(card).toBeVisible();
+
+  await card.getByRole("button", { name: "Excluir alarme" }).click();
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole("button", { name: "Excluir alarme" }).click();
   await expect(card).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Acordar" })).toBeVisible();
 });

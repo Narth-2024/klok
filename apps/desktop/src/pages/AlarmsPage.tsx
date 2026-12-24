@@ -347,6 +347,7 @@ export function AlarmsPage({
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [testingId, setTestingId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AlarmDto | null>(null);
 
   useEffect(() => {
     return () => {
@@ -383,17 +384,22 @@ export function AlarmsPage({
     }
   };
 
-  const remove = async (alarm: AlarmDto) => {
-    const label = alarm.title || formatClockLabel(alarm.localTime);
-    if (!window.confirm(`Excluir o alarme “${label}”? Esta ação não pode ser desfeita.`)) {
-      return;
-    }
+  const remove = (alarm: AlarmDto) => {
+    setActionError(null);
+    setDeleteTarget(alarm);
+  };
+
+  const confirmRemove = async () => {
+    if (!deleteTarget) return;
+    const alarm = deleteTarget;
     setActionError(null);
     setBusyId(alarm.id);
     try {
       await deleteAlarm(alarm.id);
+      setDeleteTarget(null);
       onChanged();
     } catch (caught) {
+      setDeleteTarget(null);
       setActionError(errorMessage(caught));
     } finally {
       setBusyId(null);
@@ -424,6 +430,11 @@ export function AlarmsPage({
       ),
     [alarms],
   );
+
+  const deleting = deleteTarget ? busyId === deleteTarget.id : false;
+  const deleteLabel = deleteTarget
+    ? deleteTarget.title || formatClockLabel(deleteTarget.localTime)
+    : "";
 
   return (
     <div className="page">
@@ -532,6 +543,42 @@ export function AlarmsPage({
           onClose={() => setEditorOpen(false)}
           onSaved={onChanged}
         />
+      ) : null}
+
+      {deleteTarget ? (
+        <Modal
+          title="Excluir alarme"
+          subtitle="Esta ação não pode ser desfeita."
+          role="alertdialog"
+          size="sm"
+          onClose={() => {
+            if (!deleting) setDeleteTarget(null);
+          }}
+          footer={
+            <>
+              <Button
+                variant="ghost"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+              >
+                Cancelar
+              </Button>
+              <Button
+                variant="danger"
+                icon="trash"
+                disabled={deleting}
+                onClick={() => void confirmRemove()}
+              >
+                {deleting ? "Excluindo…" : "Excluir alarme"}
+              </Button>
+            </>
+          }
+        >
+          <p>
+            Excluir o alarme <strong>“{deleteLabel}”</strong>? O horário e a recorrência
+            serão removidos do Klok.
+          </p>
+        </Modal>
       ) : null}
     </div>
   );
