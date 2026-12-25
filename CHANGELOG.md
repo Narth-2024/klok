@@ -24,6 +24,8 @@ Primeiro release estável para desktop (Linux x86_64 e Windows 11 x64).
 - **Confirmação de exclusão de alarme:** substituído o `window.confirm` nativo (que não bloqueava a exclusão no WebView) por um `alertdialog` interno com “Cancelar” e “Excluir alarme”; a exclusão só é enviada ao backend após a confirmação explícita.
 - **Som de alerta do timer/fallback:** o WAV embutido passou a ser um chime estéreo de 2,6 s em 44,1 kHz (arpejo em ré maior, decaimento suave, reverb curto e loop sem cliques), gerado por `scripts/generate-fallback-sound.py`, substituindo o tom anterior de 22,05 kHz.
 - **Aviso de timer concluído:** o banner global agora é sincronizado com todas as ações da página de timers — parar alerta, excluir, cancelar, reiniciar ou iniciar — e cada timer concluído é rastreado individualmente na fila de avisos. No backend, `timer_stop_alert` também encerra o estado `completed` do timer, evitando que o aviso e o botão “Parar alerta” permaneçam ativos após o silenciamento.
+- **Espaço e rolagem:** Relógio e Cronômetro agora preenchem a altura disponível da janela, eliminando a grande área vazia inferior. O layout principal passou a limitar a altura da área de conteúdo e rolar internamente em Ajustes e demais páginas longas, com barra de rolagem fina visível.
+- **Lista de dispositivos de saída:** a seção de Ajustes ficou limitada e rolável, mostra a contagem (`Dispositivos de saída · N`) e ordena o dispositivo padrão primeiro. No Linux, o backend remove pseudo-dispositivos de plugin do ALSA e agrupa aliases duplicados do mesmo hardware, reduzindo dezenas de entradas para os dispositivos reais.
 
 ### Alterado
 

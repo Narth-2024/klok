@@ -246,6 +246,7 @@ select:disabled {
 .app-shell {
   display: grid;
   grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   height: 100%;
   background: var(--bg);
 }
@@ -323,6 +324,7 @@ select:disabled {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
   height: 100%;
 }
 
@@ -344,6 +346,35 @@ select:disabled {
   max-width: 1120px;
   margin: 0 auto;
   padding-bottom: var(--space-7);
+}
+
+.page--clock,
+.page--stopwatch {
+  min-height: 100%;
+  padding-bottom: 0;
+}
+
+.main,
+.device-list__scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+.main::-webkit-scrollbar,
+.device-list__scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.main::-webkit-scrollbar-thumb,
+.device-list__scroll::-webkit-scrollbar-thumb {
+  border-radius: 4px;
+  background: var(--border-strong);
+}
+
+.main::-webkit-scrollbar-track,
+.device-list__scroll::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1004,6 +1035,8 @@ select:disabled {
   grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr);
   gap: var(--space-4);
   align-items: stretch;
+  flex: 1 1 auto;
+  min-height: 320px;
 }
 
 .clock-hero__face {
@@ -1069,6 +1102,7 @@ select:disabled {
 }
 
 .next-alarm__time {
+  margin-top: auto;
   font-family: var(--font-mono);
   font-size: 2.2rem;
   font-weight: 500;
@@ -1089,7 +1123,7 @@ select:disabled {
 }
 
 .next-alarm__empty-title {
-  margin-top: var(--space-2);
+  margin-top: auto;
   font-weight: 600;
 }
 
@@ -1466,13 +1500,16 @@ select:disabled {
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
   gap: var(--space-4);
-  align-items: start;
+  align-items: stretch;
+  flex: 1 1 auto;
+  min-height: 300px;
 }
 
 .stopwatch-panel {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: var(--space-3);
   padding: var(--space-6) var(--space-5);
   text-align: center;
@@ -1521,7 +1558,9 @@ select:disabled {
 }
 
 .laps-panel__empty {
+  margin: auto 0;
   font-size: 0.8rem;
+  text-align: center;
 }
 
 .laps-list {
@@ -1944,6 +1983,13 @@ select:disabled {
   gap: var(--space-3);
 }
 
+.device-list__scroll {
+  max-height: 208px;
+  overflow-y: auto;
+  padding-right: 4px;
+  border-radius: var(--radius-sm);
+}
+
 .device-list ul {
   list-style: none;
   margin: 0;
@@ -2110,6 +2156,7 @@ select:disabled {
 @media (max-width: 1080px) {
   .clock-hero {
     grid-template-columns: minmax(0, 1fr);
+    flex: none;
   }
 
   .clock-hero__face {
@@ -2186,8 +2233,15 @@ select:disabled {
     padding: 16px 14px 28px;
   }
 
+  .page--clock,
+  .page--stopwatch {
+    min-height: 0;
+    padding-bottom: var(--space-7);
+  }
+
   .stopwatch-layout {
     grid-template-columns: minmax(0, 1fr);
+    flex: none;
   }
 
   .form-grid--2,

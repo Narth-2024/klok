@@ -301,7 +301,62 @@ fn list_output_devices_blocking() -> Result<Vec<AudioOutputDevice>, AppError> {
             is_default,
         });
     }
-    Ok(listed)
+    Ok(normalize_output_devices(listed))
+}
+
+/// ALSA exposes plugin pseudo-devices alongside real hardware. They are not
+/// useful as output choices and make the settings list noisy.
+const ALSA_PLUGIN_IDS: &[&str] = &[
+    "null",
+    "lavrate",
+    "samplerate",
+    "speexrate",
+    "jack",
+    "oss",
+    "pipewire",
+    "pulse",
+    "speex",
+    "upmix",
+    "vdownmix",
+    "usbstream",
+];
+
+fn is_alsa_plugin_device(id: &str) -> bool {
+    let Some(pcm_id) = id.strip_prefix("alsa:") else {
+        return false;
+    };
+    let pcm_name = pcm_id.split(':').next().unwrap_or(pcm_id);
+    ALSA_PLUGIN_IDS.contains(&pcm_name)
+}
+
+/// Removes ALSA plugin pseudo-devices, collapses duplicate display names
+/// (channel-layout and hw/plughw aliases of the same card) and keeps the
+/// default device first.
+fn normalize_output_devices(listed: Vec<AudioOutputDevice>) -> Vec<AudioOutputDevice> {
+    let mut normalized: Vec<AudioOutputDevice> = Vec::new();
+    for mut device in listed {
+        if is_alsa_plugin_device(&device.id) {
+            continue;
+        }
+        device.name = device.name.trim().to_owned();
+        if device.name.is_empty() {
+            continue;
+        }
+        let name_key = device.name.to_lowercase();
+        if let Some(existing) = normalized
+            .iter_mut()
+            .find(|candidate| candidate.name.to_lowercase() == name_key)
+        {
+            if device.is_default && !existing.is_default {
+                existing.id = device.id;
+                existing.is_default = true;
+            }
+            continue;
+        }
+        normalized.push(device);
+    }
+    normalized.sort_by_key(|device| !device.is_default);
+    normalized
 }
 
 fn extension_hint(path: &Path) -> Option<String> {
@@ -337,4 +392,102 @@ fn map_decoder_error(source: &str, error: DecoderError) -> AppError {
 
 fn display_path(path: &Path) -> String {
     path.to_string_lossy().into_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn device(id: &str, name: &str, is_default: bool) -> AudioOutputDevice {
+        AudioOutputDevice {
+            id: id.to_owned(),
+            name: name.to_owned(),
+            is_default,
+        }
+    }
+
+    #[test]
+    fn normalize_removes_alsa_plugin_pseudo_devices() {
+        let listed = vec![
+            device("alsa:null", "Discard all samples", false),
+            device("alsa:lavrate", "Rate Converter Plugin", false),
+            device("alsa:pipewire", "PipeWire Sound Server", false),
+            device("alsa:pulse", "PulseAudio Sound Server", false),
+            device("alsa:upmix", "Plugin for channel upmix", false),
+            device("alsa:usbstream:CARD=PCH", "HDA Intel PCH", false),
+            device("alsa:default", "Default ALSA Output", true),
+            device(
+                "alsa:sysdefault:CARD=PCH",
+                "HDA Intel PCH, ALC3204 Analog",
+                false,
+            ),
+        ];
+
+        let normalized = normalize_output_devices(listed);
+
+        let ids: Vec<&str> = normalized.iter().map(|entry| entry.id.as_str()).collect();
+        assert_eq!(ids, vec!["alsa:default", "alsa:sysdefault:CARD=PCH"]);
+    }
+
+    #[test]
+    fn normalize_collapses_duplicate_names_and_puts_default_first() {
+        let listed = vec![
+            device(
+                "alsa:front:CARD=PCH,DEV=0",
+                "HDA Intel PCH, ALC3204 Analog",
+                false,
+            ),
+            device(
+                "alsa:surround71:CARD=PCH,DEV=0",
+                "HDA Intel PCH, ALC3204 Analog",
+                false,
+            ),
+            device("alsa:hdmi:CARD=PCH,DEV=0", "HDA Intel PCH, HDMI 0", false),
+            device("alsa:plughw:CARD=0,DEV=3", "HDA Intel PCH, HDMI 0", false),
+            device("alsa:default", "Default ALSA Output", true),
+        ];
+
+        let normalized = normalize_output_devices(listed);
+
+        let ids: Vec<&str> = normalized.iter().map(|entry| entry.id.as_str()).collect();
+        assert_eq!(
+            ids,
+            vec![
+                "alsa:default",
+                "alsa:front:CARD=PCH,DEV=0",
+                "alsa:hdmi:CARD=PCH,DEV=0"
+            ]
+        );
+        assert!(normalized[0].is_default);
+        assert!(normalized[1..].iter().all(|entry| !entry.is_default));
+    }
+
+    #[test]
+    fn normalize_preserves_other_platforms_and_promotes_duplicate_default() {
+        let listed = vec![
+            device("wasapi:{speakers}", "Alto-falantes internos", false),
+            device("alsa:default", "HDA Intel PCH, ALC3204 Analog", true),
+            device(
+                "alsa:sysdefault:CARD=PCH",
+                "HDA Intel PCH, ALC3204 Analog",
+                false,
+            ),
+        ];
+
+        let normalized = normalize_output_devices(listed);
+
+        let ids: Vec<&str> = normalized.iter().map(|entry| entry.id.as_str()).collect();
+        assert_eq!(ids, vec!["alsa:default", "wasapi:{speakers}"]);
+    }
+
+    #[test]
+    fn normalize_skips_blank_names() {
+        let normalized = normalize_output_devices(vec![
+            device("alsa:default", "   ", true),
+            device("alsa:front:CARD=PCH,DEV=0", "HDA Intel PCH", false),
+        ]);
+
+        assert_eq!(normalized.len(), 1);
+        assert_eq!(normalized[0].id, "alsa:front:CARD=PCH,DEV=0");
+    }
 }

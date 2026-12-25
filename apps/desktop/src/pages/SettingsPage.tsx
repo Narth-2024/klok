@@ -29,6 +29,14 @@ import {
 } from "../lib/api";
 import { formatClockTime } from "../lib/time";
 
+const GENERIC_DEFAULT_DEVICE_NAME = /^Default (?:ALSA Output|Audio Device)\b/i;
+
+function outputDeviceLabel(device: AudioDeviceDto): string {
+  return GENERIC_DEFAULT_DEVICE_NAME.test(device.name)
+    ? "Saída padrão do sistema"
+    : device.name;
+}
+
 interface SettingsPageProps {
   settings: SettingsMap;
   platformStatus: PlatformStatusDto | null;
@@ -321,7 +329,10 @@ export function SettingsPage({
 
           <div className="device-list">
             <div className="device-list__head">
-              <span className="panel-label">Dispositivos de saída</span>
+              <span className="panel-label">
+                Dispositivos de saída
+                {devices.length > 0 ? ` · ${devices.length}` : ""}
+              </span>
               <Button variant="ghost" icon="refresh" onClick={() => void onReloadDevices()}>
                 Atualizar
               </Button>
@@ -331,14 +342,23 @@ export function SettingsPage({
                 Nenhum dispositivo reportado pelo sistema; será usado o padrão do sistema.
               </p>
             ) : (
-              <ul>
-                {devices.map((device) => (
-                  <li key={device.id}>
-                    <span className="device-list__name">{device.name}</span>
-                    {device.isDefault ? <Badge tone="good">Padrão</Badge> : null}
-                  </li>
-                ))}
-              </ul>
+              <div
+                className="device-list__scroll"
+                tabIndex={0}
+                role="region"
+                aria-label="Lista de dispositivos de saída"
+              >
+                <ul>
+                  {[...devices]
+                    .sort((a, b) => Number(b.isDefault) - Number(a.isDefault))
+                    .map((device) => (
+                      <li key={device.id}>
+                        <span className="device-list__name">{outputDeviceLabel(device)}</span>
+                        {device.isDefault ? <Badge tone="good">Padrão</Badge> : null}
+                      </li>
+                    ))}
+                </ul>
+              </div>
             )}
           </div>
         </section>

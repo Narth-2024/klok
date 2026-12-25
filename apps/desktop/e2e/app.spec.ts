@@ -255,6 +255,26 @@ test("persists settings, exports and imports a confirmed backup and surfaces err
 }) => {
   await openSection(page, "Ajustes");
 
+  const devices = page.getByRole("region", { name: "Lista de dispositivos de saída" });
+  await expect(devices).toBeVisible();
+  await expect(devices.getByText("Alto-falantes internos")).toBeVisible();
+  await expect(devices.getByText("Saída HDMI")).toBeVisible();
+  await expect(page.getByText("Dispositivos de saída · 2")).toBeVisible();
+
+  const mainScroll = await page.locator("main#main-content").evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+    return {
+      clientHeight: element.clientHeight,
+      scrollHeight: element.scrollHeight,
+      scrollTop: element.scrollTop,
+    };
+  });
+  expect(mainScroll.scrollHeight).toBeGreaterThan(mainScroll.clientHeight);
+  expect(mainScroll.scrollTop).toBeGreaterThan(0);
+  await page.locator("main#main-content").evaluate((element) => {
+    element.scrollTop = 0;
+  });
+
   const secondsToggle = page.getByRole("switch", { name: "Exibir segundos" });
   await expect(secondsToggle).toBeChecked();
   await page.getByText("Exibir segundos", { exact: true }).click();

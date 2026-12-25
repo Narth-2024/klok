@@ -107,7 +107,7 @@ export function StopwatchPage() {
   const currentLap = Math.max(0, elapsed - lapsTotal);
 
   return (
-    <div className="page">
+    <div className="page page--stopwatch">
       <SectionHeader title="Cronômetro" />
 
       {error ? <ErrorBanner message={error} onRetry={() => void reloadWithSpinner()} /> : null}
